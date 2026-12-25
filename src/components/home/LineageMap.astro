@@ -34,8 +34,8 @@ const stations = chapterMeta.map((meta, index) => {
   const style = [
     `--tall-x:${px(at.v0)};--tall-y:${px(at.u)};--tall-w:${px(at.v1 - at.v0)}`,
     ...wide.map(({ id, length, stations }) => {
-      const { u, v0, v1, label, align } = stations[index]!;
-      return `--${id}-x:${((u / length) * 100).toFixed(3)}%;--${id}-y:${px(v0)};--${id}-h:${px(v1 - v0)};--${id}-name-x:${px(label.u0 - u)};--${id}-name-y:${px(label.v0 - v0)};--${id}-name-w:${px(label.u1 - label.u0)};--${id}-align:${align}`;
+      const { u, v0, v1, label, lines, align } = stations[index]!;
+      return `--${id}-x:${((u / length) * 100).toFixed(3)}%;--${id}-y:${px(v0)};--${id}-h:${px(v1 - v0)};--${id}-name-x:${px(label.u0 - u)};--${id}-name-y:${px(label.v0 - v0)};--${id}-name-w:${px(label.u1 - label.u0)};--${id}-align:${align}${lines === 1 ? `;--${id}-wrap:nowrap` : ""}`;
     }),
   ].join(";");
   const kinds = [

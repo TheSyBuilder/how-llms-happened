@@ -122,14 +122,14 @@
   .map-lines.is-tall { display:none; }
   .map-lines.is-medium, .map-plates.is-medium { display:block; }
   .map-lines.is-medium { inline-size:100%; block-size:var(--medium-height); }
-  .map-stop { --y:var(--medium-y); --h:var(--medium-h); --name-x:var(--medium-name-x); --name-y:var(--medium-name-y); --name-w:var(--medium-name-w); --align:var(--medium-align); inset-block-start:var(--y); inset-inline:var(--medium-x) auto; inline-size:0; }
+  .map-stop { --y:var(--medium-y); --h:var(--medium-h); --name-x:var(--medium-name-x); --name-y:var(--medium-name-y); --name-w:var(--medium-name-w); --align:var(--medium-align); --wrap:var(--medium-wrap); inset-block-start:var(--y); inset-inline:var(--medium-x) auto; inline-size:0; }
   /* Only the dot and the name take the pointer, so nothing covers a neighbour. */
   .map-stop > a { position:static; display:block; padding:0; block-size:auto; pointer-events:none; scroll-margin-block:80px calc(340px + var(--h)); }
   .map-stop > a:focus-visible { outline:none; }
   .map-stop > a:focus-visible .map-dot { outline:3px solid var(--deep); outline-offset:3px; }
   .map-stop > a:focus-visible .map-name { outline:2px solid var(--deep); outline-offset:1px; border-radius:3px; }
   .map-dot { inset-block-start:-9px; inset-inline-start:-9px; inline-size:18px; block-size:calc(var(--h) + 18px); pointer-events:auto; }
-  .map-name { position:absolute; display:block; inset-inline-start:var(--name-x); inset-block-start:var(--name-y); inline-size:var(--name-w); text-align:var(--align); font-size:12px; line-height:15px; pointer-events:auto; }
+  .map-name { position:absolute; display:block; inset-inline-start:var(--name-x); inset-block-start:var(--name-y); inline-size:var(--name-w); text-align:var(--align); white-space:var(--wrap, normal); font-size:12px; line-height:15px; pointer-events:auto; }
   .map-name time { display:block; font-size:12px; line-height:15px; }
   .map-name-short { display:inline; }
   .map-name-full:not(.is-only) { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
@@ -156,7 +156,7 @@
   .map-lines.is-medium, .map-plates.is-medium { display:none; }
   .map-lines.is-large, .map-plates.is-large { display:block; }
   .map-lines.is-large { inline-size:100%; block-size:var(--large-height); }
-  .map-stop { --y:var(--large-y); --h:var(--large-h); --name-x:var(--large-name-x); --name-y:var(--large-name-y); --name-w:var(--large-name-w); --align:var(--large-align); inset-inline-start:var(--large-x); }
+  .map-stop { --y:var(--large-y); --h:var(--large-h); --name-x:var(--large-name-x); --name-y:var(--large-name-y); --name-w:var(--large-name-w); --align:var(--large-align); --wrap:var(--large-wrap); inset-inline-start:var(--large-x); }
   .map-name { font-size:13px; line-height:16px; }
 }
 

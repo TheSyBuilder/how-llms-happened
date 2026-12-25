@@ -148,10 +148,22 @@ test("every chapter has a play-through", () => {
   expect([...playable].sort()).toEqual([...slugs].sort());
 });
 
+// Chromium counts two taps within 400 ms and 20 px of each other as a double tap, and a game ignores the second one when
+// its control has only just come up (src/components/game/press.ts). A person takes longer than that to see and press it.
+const DOUBLE_TAP = { ms: 500, px: 40 };
+
 function driver(page: Page, input: Input, clock: boolean): Driver {
+  let last = { x: -Infinity, y: -Infinity, time: 0 };
   const act = async (target: Locator) => {
-    if (input === "mouse") return target.click();
-    if (input === "touch") return target.tap();
+    if (input !== "keyboard") {
+      await target.scrollIntoViewIfNeeded(); // also waits until the control stands still, so its place is final
+      const box = (await target.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+      const rest = last.time + DOUBLE_TAP.ms - Date.now();
+      if (rest > 0 && Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP.px) await page.waitForTimeout(rest);
+      await (input === "mouse" ? target.click() : target.tap());
+      last = { x, y, time: Date.now() };
+      return;
+    }
     await expect(target).toBeEnabled();
     // Games move focus in a requestAnimationFrame after each step; let that land first so Enter goes where we aim.
     if (!clock) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));

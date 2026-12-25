@@ -160,11 +160,18 @@ test.describe("lineage map", () => {
     await context.close();
   });
 
-  for (const width of [1024, 1280, 1440, 1920]) for (const path of ["/", "/ar/", "/zh/"]) {
-    test(`no name touches another name, a station or a thread at ${width}px on ${path}`, async ({ page }) => {
+  // Some browsers draw the same letters wider, so every map also has to hold with half a pixel more per letter.
+  for (const width of [1024, 1280, 1440, 1920]) for (const path of ["/", "/ar/", "/zh/"]) for (const wider of [false, true]) {
+    test(`no name touches another name, a station or a thread at ${width}px on ${path}${wider ? " in wider letters" : ""}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, path);
       await page.evaluate(() => document.fonts.ready);
+      if (wider) {
+        const heights = () => page.locator(".map-name").evaluateAll((names) => names.map((name) => `${name.closest<HTMLElement>("[data-stop]")!.dataset.stop} ${name.getBoundingClientRect().height}`));
+        const before = await heights();
+        await page.addStyleTag({ content: ".map-name, .map-name *, .map-plates span { letter-spacing:.5px; }" });
+        expect(await heights(), "every name keeps its number of lines").toEqual(before);
+      }
       const problems = await page.evaluate(() => {
         type Box = { name: string; owner: string; left: number; right: number; top: number; bottom: number };
         const tight = (node: Element, name: string, owner: string): Box => {

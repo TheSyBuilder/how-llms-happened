@@ -429,7 +429,7 @@ export const games: Record<string, Game> = {
   },
   "human-feedback": {
     input: "touch",
-    async play({ page, act, tick }) {
+    async play({ page, act }) {
       await act(page.locator(".hf-pair").nth(0).locator(".hf-answer").first());
       await act(page.locator(".hf-pair").nth(1).locator(".hf-answer").first());
       await act(button(page, "Train a better judge"));
@@ -437,7 +437,6 @@ export const games: Record<string, Game> = {
       for (const text of ["", "It doesn’t really.", "Rivers wash salt", "", "Ice is less dense", "", "", "Air molecules scatter"]) {
         if (text) await act(page.locator(".hf-answer", { hasText: text }));
         await act(page.locator(".hf-actions button"));
-        await tick(600); // Next and Skip share a place, and two quick taps there are a double tap, which acts once.
       }
       await act(button(page, "Train a model to please a judge"));
       await setRange(page, "#hf-pressure", 3);

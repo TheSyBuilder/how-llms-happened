@@ -12,7 +12,7 @@ type Box = { u0: number; v0: number; u1: number; v1: number };
 type Point = [u: number, v: number];
 type Kind = Link["kind"];
 export type Stretch = { thread?: Thread; kind: Kind; links: string; d: string };
-export type Station = { slug: string; u: number; v0: number; v1: number; label: Box; align: Align; interchange: boolean };
+export type Station = { slug: string; u: number; v0: number; v1: number; label: Box; lines: number; align: Align; interchange: boolean };
 export type Pill = { thread: Thread; u: number; v: number };
 export type MapLayout = { length: number; breadth: number; stretches: Stretch[]; stations: Station[]; pills: Pill[] };
 type Align = "start" | "center" | "end";
@@ -52,27 +52,27 @@ function rowOrder(): Thread[] {
 // Advance widths of DM Sans 500 in hundredths of an em, from "!" to "~". Other scripts use a safe average.
 const advances = [27, 31, 82, 59, 82, 75, 17, 38, 38, 49, 56, 20, 55, 21, 40, 69, 33, 58, 59, 62, 61, 63, 53, 62, 63, 22, 24, 56, 56, 56, 53, 102, 68, 61, 72, 69, 57, 54, 76, 69, 25, 51, 61, 54, 85, 70, 78, 59, 78, 61, 59, 57, 66, 68, 98, 62, 60, 55, 33, 40, 33, 64, 68, 22, 56, 63, 58, 64, 58, 35, 57, 59, 25, 25, 53, 24, 91, 59, 60, 63, 64, 38, 51, 40, 59, 54, 78, 52, 57, 47, 44, 25, 44, 56];
 const isWide = (char: string) => /[\u2e80-\u9fff\uff00-\uffef]/.test(char);
-function textWidth(text: string, size: number) {
-  let sum = 0;
-  for (const char of text) sum += char === " " ? 26 : char === "’" ? 22 : advances[char.charCodeAt(0) - 33] ?? (isWide(char) ? 100 : 58);
-  return (sum / 100) * size;
-}
-/** The narrowest box for each number of lines. Text breaks where a browser breaks it: at a space, after a hyphen
-    that a letter follows, and between Chinese characters. */
+const advance = (char: string) => (char === " " ? 26 : char === "’" ? 22 : advances[char.charCodeAt(0) - 33] ?? (isWide(char) ? 100 : 58)) / 100;
+const textWidth = (text: string, size: number) => [...text].reduce((sum, char) => sum + advance(char) * size, 0);
+/** The width of the same text where it is drawn widest: some browsers round each letter up to half a pixel wider. */
+const widestText = (text: string, size: number) => [...text].reduce((sum, char) => sum + Math.max(advance(char) * size + 0.5, advance(char) * size * 1.06), 0);
+/** The narrowest box for each number of lines, and the room those lines take where text is widest. Text breaks where a
+    browser breaks it: at a space, after a hyphen that a letter follows, and between Chinese characters. */
 function wraps(text: string, size: number, maxLines: number) {
   const words = text.split(/(?<=\s)(?=\S)|(?<=\p{L}-)(?=\p{L})|(?<=[\u2e80-\u9fff\uff00-\uffef])|(?=[\u2e80-\u9fff\uff00-\uffef])/u);
   const linesAt = (width: number) => {
-    let lines = 1, line = "";
+    const lines = [""];
     for (const word of words) {
-      if (line && textWidth((line + word).trimEnd(), size) > width) { lines++; line = word; } else line += word;
+      const line = lines.at(-1)!;
+      if (line && textWidth((line + word).trimEnd(), size) > width) lines.push(word); else lines[lines.length - 1] = line + word;
     }
     return lines;
   };
   const longest = Math.max(...words.map((word) => textWidth(word.trimEnd(), size)));
-  const options: { width: number; lines: number }[] = [];
+  const options: { width: number; room: number; lines: number }[] = [];
   for (let width = Math.ceil(longest); options.at(-1)?.lines !== 1; width += 2) {
-    const lines = linesAt(width);
-    if (lines <= maxLines && lines !== options.at(-1)?.lines) options.push({ width: width + 3, lines });
+    const text = linesAt(width), lines = text.length;
+    if (lines <= maxLines && lines !== options.at(-1)?.lines) options.push({ width: width + 3, room: Math.max(width + 3, ...text.map((line) => widestText(line.trimEnd(), size))), lines });
     if (width > 600) break;
   }
   return options;
@@ -286,13 +286,14 @@ export type WideOptions = { width: number; titleSize: number; title: (slug: stri
 /** The left-to-right map at one width. It stays valid when the page stretches it: positions scale with the width
     and names keep their size, so gaps only grow. */
 export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions): MapLayout {
-  const lineHeight = Math.round(titleSize * 1.25), yearHeight = 15, radius = 9, pillHeight = 26;
+  const lineHeight = Math.round(titleSize * 1.25), yearHeight = 15, yearRoom = 30, radius = 9, pillHeight = 26;
   const pillWidth = (thread: Thread) => textWidth(threadLabel(thread), 14) * 1.06 + 22;
   const start = pillWidth(activeThreads[0]!.id) + radius + 12, end = 40;
   const labels = stops.map((stop) => wraps(title(stop.slug), titleSize, 3));
 
   // Labels and name plates each have a few possible places; `cost` is lowest for the tidiest one.
-  type Option = Box & { cost: number; align: Align };
+  // `room` is the box where text is widest. Names keep their distance as they are here, and never touch even there.
+  type Option = Box & { cost: number; align: Align; room: Box; lines: number };
   type Item = { key: string; options: Option[] };
   const plateKey = (thread: Thread) => `plate ${thread}`; // a chapter and a thread can share a name
   const attempt = (pitch: number, room: number[]) => {
@@ -300,19 +301,22 @@ export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions
     const top = 72, breadth = top + (activeThreads.length - 1) * pitch + 76;
     const { paths, stations, rowV } = geometry(size, top);
     const discs = stations.map((station): Box => ({ u0: station.u - radius, u1: station.u + radius, v0: station.v0 - radius, v1: station.v1 + radius }));
-    const lines = paths.flatMap((points) => boxesOf(points, 5));
+    const lines = paths.flatMap((points) => boxesOf(points, 5)), strokes = paths.flatMap((points) => boxesOf(points, 4));
     const items: Item[] = [];
 
     for (const [column, { slug, u, v0, v1 }] of stations.entries()) {
       const options: Option[] = [];
-      for (const { width: w, lines: rows } of labels[column]!) for (const below of [true, false]) for (const lift of [0, 8]) for (const shift of [0, -0.25, 0.25, -0.5, 0.5]) {
+      for (const { width: w, room: most, lines: rows } of labels[column]!) for (const below of [true, false]) for (const lift of [0, 8]) for (const shift of [0, -0.25, 0.25, -0.5, 0.5]) {
         const h = yearHeight + rows * lineHeight, align: Align = shift === 0.5 ? "start" : shift === -0.5 ? "end" : "center";
         const middle = u + (Math.abs(shift) === 0.5 ? shift * w - Math.sign(shift) * radius : shift * w);
         const v = below ? v1 + radius + 3 + lift : v0 - radius - 3 - lift - h;
         const box = { u0: middle - w / 2, u1: middle + w / 2, v0: v, v1: v + h };
         if (box.u0 < 0 || box.u1 > width || box.v0 < 0 || box.v1 > breadth) continue;
         if (discs.some((disc, other) => other !== column && hit(box, disc, 3)) || lines.some((line) => hit(box, line))) continue;
-        options.push({ ...box, cost: rows * 0.6 + lift * 0.1 + Math.abs(shift) * 1.6, align });
+        // Wider text grows away from the side it is aligned to.
+        const more = Math.max(most, yearRoom) - w, room = { ...box, u0: box.u0 - (align === "start" ? 0 : align === "end" ? more : more / 2), u1: box.u1 + (align === "end" ? 0 : align === "start" ? more : more / 2) };
+        if (discs.some((disc, other) => other !== column && hit(room, disc, 1)) || strokes.some((stroke) => hit(room, stroke))) continue;
+        options.push({ ...box, room, lines: rows, cost: rows * 0.6 + lift * 0.1 + Math.abs(shift) * 1.6, align });
       }
       items.push({ key: slug, options });
     }
@@ -324,7 +328,7 @@ export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions
       for (const away of [0, 10, 20, 30]) for (const drop of [0, -14, 14, -26, 26, -40, 40]) {
         const right = stations[first]!.u - radius - 7 - away, box = { u0: right - w, u1: right, v0: row + drop - pillHeight / 2, v1: row + drop + pillHeight / 2 };
         if (box.u0 < 0 || discs.some((disc) => hit(box, disc, 2)) || lines.some((line) => hit(box, line))) continue;
-        options.push({ ...box, cost: away * 0.1 + Math.abs(drop) * 0.12, align: "end" });
+        options.push({ ...box, room: box, lines: 1, cost: away * 0.1 + Math.abs(drop) * 0.12, align: "end" });
       }
       items.push({ key: plateKey(id), options });
     }
@@ -333,7 +337,7 @@ export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions
     const leftmost = new Map(items.map((item) => [item, Math.min(...item.options.map((option) => option.u0))]));
     items.sort((a, b) => leftmost.get(a)! - leftmost.get(b)!);
     const near = items.map((item, index) => items.slice(0, index).flatMap((other, before) => {
-      const table = item.options.map((option) => other.options.map((against) => hit(option, against, 5)));
+      const table = item.options.map((option) => other.options.map((against) => hit(option, against, 5) || hit(option.room, against.room, 1)));
       return table.some((row) => row.includes(true)) ? [{ before, table }] : [];
     }));
     const lastUse = items.map((_, index) => near.reduce((last, list, later) => (list.some((entry) => entry.before === index) ? later : last), index));
@@ -372,14 +376,14 @@ export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions
   if (homeless(result).length)
     throw new Error(`The lineage map has no room at ${width}px for: ${homeless(result).join(", ")}. Shorten that name, or a neighbour's, in \`short\` (src/lib/lineage.ts) or in its translation.`);
   const { placed, size, breadth, paths, stations, rowV } = result;
-  const taken = [...placed.values()].map((option) => option!);
+  const taken = [...placed.values()].map((option) => option!.room);
   return {
     length: width, breadth,
     stretches: [
       ...threadStretches(paths, size.curve, false),
       ...connectors.map((link): Stretch => ({ kind: link.kind, links: pairs([link]), d: connect(link, stations, rowV, size.pitch, taken) })),
     ],
-    stations: stations.map((station) => ({ ...station, label: placed.get(station.slug)!, align: placed.get(station.slug)!.align })),
+    stations: stations.map((station) => { const { room, lines, align } = placed.get(station.slug)!; return { ...station, label: room, lines, align }; }),
     pills: activeThreads.flatMap(({ id }) => { const box = placed.get(plateKey(id)); return box ? [{ thread: id, u: box.u1, v: (box.v0 + box.v1) / 2 }] : []; }),
   };
 }
@@ -396,7 +400,7 @@ export function tallLayout({ step, pitch, eraStarts, eraSize }: { step: number; 
   return {
     length: size.length, breadth: 28 + (activeThreads.length - 1) * pitch,
     stretches: [...threadStretches(paths, size.curve, true), ...wires],
-    stations: stations.map((station) => ({ ...station, label: { u0: 0, v0: 0, u1: 0, v1: 0 }, align: "start" })),
+    stations: stations.map((station) => ({ ...station, label: { u0: 0, v0: 0, u1: 0, v1: 0 }, lines: 0, align: "start" })),
     pills: [],
   };
 }
