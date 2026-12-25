@@ -13,9 +13,15 @@ export type Reply = {
   pattern?: string;
   choice?: [number, number];   // reassembly used, as [n, of]
   tells: Tell[];
-  broken?: string;             // the ungrammatical phrase a pronoun swap produced
+  broken?: string;             // the ungrammatical phrase in the reply
+  cut?: boolean;               // it broke because the cut left a verb behind, not because of a pronoun swap
+  trace?: Trace;
 };
-export type ElizaState = { counters: Record<string, number>; memory: { text: string; broken?: string }[]; said: string[] };
+// Everything needed to show the reply being made: the clause as typed, the keyword's place in it, where the
+// pattern cut it, and the template those parts went into. `cuts[n]` holds the word positions of part $n+1.
+export type Trace = { typed: string[]; swapped: string[]; at: number; cuts: [number, number][]; template: string };
+export type ElizaState = { counters: Record<string, number>; memory: Broken[]; said: string[] };
+type Broken = { text: string; broken?: string; cut?: boolean };
 type Rule = { pattern: string; replies: string[] };
 type Keyword = { rank: number; link?: string; rules?: Rule[]; memory?: Rule };
 
@@ -161,21 +167,31 @@ export function decompose(pattern: string, words: string[]): string[][] | null {
   return go(0, 0);
 }
 
-// Object-position "I" and mismatched verbs: only a context-free pronoun swap produces these.
-const objectI = /\b(to|about|with|for|at|from|of|without|against|toward|towards|around|near|on|by|into|behind|love|hate|miss|trust|need|want|see|hear|tell|ask|help|understand|know|told|like|than|blame|forget|remember) i\b/;
-const badVerb = /\b(i are|are i|i is|you was|was you|you am|i has)\b/;
+// "I" where "me" belongs: only a context-free pronoun swap produces it. After these words it is always wrong.
+const objectI = /\b(to|about|with|for|at|from|of|without|against|toward|towards|around|near|on|by|into|behind|love|hate|miss|trust|need|want|blame) i\b/;
+// After any other word it is wrong when no verb of its own follows: the reply ends there, or goes on with one of these.
+const objectEnd = /\b([\p{L}']+) i(?=[?.!]|$| (?:to|for|with|about|at|in|on|from|by|of|because|when|a|an|the|your|my|this|that|some|any|every|soon|or not)\b)/gu;
+const subjectBefore = new Set(['am', 'are', 'was', 'were', 'is', 'do', 'does', 'did', 'can', 'could', 'will', 'would', 'shall', 'should', 'may', 'might', 'must', 'have', 'had', 'than', 'as', 'and', 'or', 'but', 'if', 'that', 'because', 'when', 'while', 'what', 'who', 'where', 'why', 'how', 'which', 'whether']);
+const badVerb = /\b(i are|are i|i is|you was|was you|we was|they was|you am|i has)\b/;
 export function brokenPhrase(fragment: string): string | undefined {
-  return fragment.match(objectI)?.[0] ?? fragment.match(badVerb)?.[0];
+  return fragment.match(objectI)?.[0] ?? [...fragment.matchAll(objectEnd)].find((match) => !subjectBefore.has(match[1]!))?.[0] ?? fragment.match(badVerb)?.[0];
 }
+// What the cut after "I" leaves behind when it is pasted where it does not fit: "to will miss", "we think each other".
+const badCut = /\b(?:to|do you) (?:will|can|could|would|should|might|must)\b|\b(?:think|hope|guess|suppose|say) (?:me|each other|anyone)\b/;
 
 const capitalise = (text: string) => text.replace(/\bi\b/g, 'I').replace(/\bi'(m|ve|ll|d)\b/g, "I'$1").replace(/^./, (c) => c.toUpperCase());
 
 // The reassembly templates are grammatical (a test checks this), so a broken phrase in the result
 // always comes from a swapped fragment of the user's own words.
-function assemble(template: string, parts: string[][]): { text: string; broken?: string } {
+function assemble(template: string, parts: string[][], pattern: string): Broken {
   const text = template.replace(/\$(\d)/g, (_, n) => parts[Number(n) - 1]!.join(' '));
-  const broken = /\$\d/.test(template) ? brokenPhrase(text.toLowerCase()) : undefined;
-  return { text: capitalise(text), ...(broken ? { broken: broken.replace(/\bi\b/g, 'I') } : {}) };
+  let broken = /\$\d/.test(template) ? brokenPhrase(text.toLowerCase()) : undefined;
+  // The catch-all "I" rule quotes whatever followed "I", verb first: "I like pizza" becomes "You say like pizza?"
+  // One word on its own still reads as a quotation: "You say run?"
+  const pasted = pattern === '* you *' && /\bsay \$3/.test(template) && parts[2]!.length > 1 ? `say ${parts[2]![0]}` : pattern === '* you * i *' ? text.toLowerCase().match(badCut)?.[0] : undefined;
+  const cut = !broken && !!pasted;
+  if (cut) broken = pasted;
+  return { text: capitalise(text), ...(broken ? { broken: broken.replace(/\bi\b/g, 'I') } : {}), ...(cut ? { cut } : {}) };
 }
 
 const refs = (template: string) => [...template.matchAll(/\$(\d)/g)].map((m) => Number(m[1]));
@@ -193,8 +209,8 @@ function pick(state: ElizaState, id: string, replies: string[], parts: string[][
   return undefined;
 }
 
-type Attempt = { reply: Reply; memory?: { text: string; broken?: string } } | 'newkey' | null;
-function tryKeyword(name: string, words: string[], state: ElizaState, depth = 0): Attempt {
+type Attempt = { reply: Reply; memory?: Broken } | 'newkey' | null;
+function tryKeyword(name: string, words: string[], state: ElizaState, typed: string[], at: number, depth = 0): Attempt {
   let entry = script[name];
   while (entry?.link && !entry.rules) { name = entry.link; entry = script[name]; }
   if (!entry?.rules || depth > 4) return null;
@@ -204,15 +220,17 @@ function tryKeyword(name: string, words: string[], state: ElizaState, depth = 0)
     if (!parts || choice === undefined) continue;
     const template = rule.replies[choice]!;
     if (template === '=newkey') return 'newkey';
-    if (template.startsWith('=')) return tryKeyword(template.slice(1), words, state, depth + 1);
-    const { text, broken } = assemble(template, parts);
-    let memory: { text: string; broken?: string } | undefined;
+    if (template.startsWith('=')) return tryKeyword(template.slice(1), words, state, typed, at, depth + 1);
+    const { text, broken, cut } = assemble(template, parts, rule.pattern);
+    let memory: Broken | undefined;
     if (entry.memory) {
       const saved = decompose(entry.memory.pattern, words);
       const slot = saved ? pick(state, `${name}#memory`, entry.memory.replies, saved) : undefined;
-      if (saved && slot !== undefined) memory = assemble(entry.memory.replies[slot]!, saved);
+      if (saved && slot !== undefined) memory = assemble(entry.memory.replies[slot]!, saved, entry.memory.pattern);
     }
-    return { reply: { text, kind: 'keyword', keyword: name, rank: entry.rank, pattern: rule.pattern, choice: [choice + 1, rule.replies.length], tells: broken ? ['reflection'] : [], ...(broken ? { broken } : {}) }, ...(memory ? { memory } : {}) };
+    let edge = 0;
+    const cuts = parts.map((part): [number, number] => [edge, (edge += part.length)]);
+    return { reply: { text, kind: 'keyword', keyword: name, rank: entry.rank, pattern: rule.pattern, choice: [choice + 1, rule.replies.length], tells: broken ? ['reflection'] : [], ...(broken ? { broken } : {}), ...(cut ? { cut } : {}), trace: { typed, swapped: words, at, cuts, template } }, ...(memory ? { memory } : {}) };
   }
   return null;
 }
@@ -232,7 +250,7 @@ export function respond(input: string, state: ElizaState): Reply {
     // A clause ending in "you are" has nothing to quote, and any other keyword's reply would echo "I are".
     const bare = words.at(-2) === 'i' && words.at(-1) === 'are';
     for (const key of bare ? stack.filter(({ word }) => word === 'you') : stack) {
-      const attempt = tryKeyword(key.word, words, state);
+      const attempt = tryKeyword(key.word, words, state, original, key.at);
       if (attempt && attempt !== 'newkey') {
         if (attempt.memory) state.memory.push(attempt.memory);
         reply = attempt.reply;
@@ -245,10 +263,11 @@ export function respond(input: string, state: ElizaState): Reply {
     const saved = state.memory.shift();
     const index = saved ? 0 : next(state, 'none', none.length);
     reply = saved
-      ? { text: saved.text, kind: 'memory', tells: saved.broken ? ['reflection'] : [], ...(saved.broken ? { broken: saved.broken } : {}) }
+      ? { text: saved.text, kind: 'memory', tells: saved.broken ? ['reflection'] : [], ...(saved.broken ? { broken: saved.broken } : {}), ...(saved.cut ? { cut: true } : {}) }
       : { text: none[index]!, kind: 'fallback', choice: [index + 1, none.length], tells: ['fallback'] };
   }
-  if (state.said.includes(reply.text)) reply.tells = [...reply.tells, 'repeat'];
+  // The stock lines are the first tell already, and any noise brings them round again, so their repeats do not count.
+  if (reply.kind !== 'fallback' && state.said.includes(reply.text)) reply.tells = [...reply.tells, 'repeat'];
   state.said.push(reply.text);
   return reply;
 }

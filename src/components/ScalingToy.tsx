@@ -1,148 +1,145 @@
 import '../i18n/preact';
 import '../styles/games/scaling-laws.css';
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import GoalBar from "./game/GoalBar";
-import ResultCard, { type GameResult } from "./game/ResultCard";
-import { markPlayed } from "../lib/progress";
+import {useLayoutEffect,useRef,useState} from 'preact/hooks';
+import GoalBar from './game/GoalBar';
+import ResultCard,{type GameResult} from './game/ResultCard';
+import {usePart} from './game/usePart';
+import {usePlayed} from './later/played';
+import {HIGH,LOW,MAX_LENGTH,QUESTION,bets,curve,family,looksSudden,lossOf,missBy,place,rightCalls,rightOption,scalingStars,startGuess,type Bet,type Score} from './later/scaling-game';
 
-export const trainingBudgets = [64, 256, 1024];
-// Invented dimensionless scores, chosen only to illustrate competing resources.
-export function scalingPoint(budget: number, step: number) {
-  const model = 2 ** (step / 10);
-  const text = budget / model;
-  const modelPenalty = model ** -0.3;
-  const textPenalty = text ** -0.7;
-  const loss = 1 + modelPenalty + textPenalty;
-  return { model, text, loss, modelPenalty, textPenalty };
+const amount=(n:number)=>n>=1e12?`${n/1e12}T`:n>=1e9?`${n/1e9}B`:n>=1e6?`${n/1e6}M`:'0';
+const off=(n:number)=>n<10?n.toFixed(1):String(Math.round(n));
+const percent=(v:number)=>v>=.1?`${Math.round(v*100)}%`:v>=.01?`${(v*100).toFixed(0)}%`:v>=.001?`${(v*100).toFixed(1)}%`:'0%';
+const W=480,H=216,X0=46,X1=462,Y0=12,Y1=164;
+const words={size:{unit:'parameters',axis:'Parameters: the numbers a model learns',bet:'a model with 1 billion parameters'},text:{unit:'tokens',axis:'Tokens read: words or pieces of words',bet:'a model that reads 20 billion tokens'}};
+
+// The ruler runs from the first trained model to the guess. It meets every dot only where the trend is straight.
+function LossChart({bet,guess,logX,logY,shown}:{bet:Bet;guess:number;logX:boolean;logY:boolean;shown:boolean}){
+ const from=logX?bet.known[0]!/2:0,to=bet.target*(logX?1.6:1.06);
+ const x=(n:number)=>X0+place(n,from,to,logX)*(X1-X0),y=(l:number)=>Y1-place(l,LOW,HIGH,logY)*(Y1-Y0);
+ const ticks=logX?[1e6,1e7,1e8,1e9,1e10].filter(n=>n>=from&&n<=to):[0,.25,.5,.75,1].map(f=>f*bet.target);
+ const truth=lossOf(bet.law,bet.target),first=bet.known[0]!;
+ const fit=Array.from({length:80},(_,i)=>logX?first*(bet.target/first)**(i/79):first+(bet.target-first)*(i/79)**3).map((n,i)=>`${i?'L':'M'}${x(n).toFixed(1)} ${y(lossOf(bet.law,n)).toFixed(1)}`).join('');
+ return <svg class="sl-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Loss of ${bet.known.length} trained models against ${words[bet.id].unit}. Your guess for ${amount(bet.target)}: ${guess.toFixed(2)}.${shown?` Published fit: ${truth.toFixed(2)}.`:''}`}>
+  {[1,2,3,4,5].map(l=><g><path class="sl-grid" d={`M${X0} ${y(l)}H${X1}`}/><text class="sl-tick" x={X0-10} y={y(l)+6} text-anchor="end">{l}</text></g>)}
+  {ticks.map(n=><g><path class="sl-grid" d={`M${x(n)} ${Y0}V${Y1}`}/><text class="sl-tick" x={x(n)} y={Y1+22} text-anchor="middle">{amount(n)}</text></g>)}
+  <path class="sl-axis" d={`M${X0} ${Y0}V${Y1}H${X1}`}/>
+  <text class="sl-tick" x={X1} y={Y1+45} text-anchor="end">{words[bet.id].axis}</text>
+  <text class="sl-tick" x={X0+8} y={Y1-10}>Loss: lower is better</text>
+  {shown&&<path class="sl-fit" d={fit}/>}
+  <path class="sl-ruler" d={`M${x(first)} ${y(lossOf(bet.law,first))}L${x(bet.target)} ${y(guess)}`}/>
+  {bet.known.map(n=><circle class="sl-dot" cx={x(n)} cy={y(lossOf(bet.law,n))} r="7"/>)}
+  {shown&&<rect class="sl-truth" x={x(bet.target)-8} y={y(truth)-8} width="16" height="16"/>}
+  <circle class="sl-guess" cx={x(bet.target)} cy={y(guess)} r="9"/>
+  {!shown&&<text class="sl-mark" x={x(bet.target)-6} y={y(guess)+(guess<1.6?-18:30)} text-anchor="end">Your guess</text>}
+ </svg>;
 }
-export function scalingCurve(budget: number) {
-  return Array.from({ length: 61 }, (_, step) => ({ step, ...scalingPoint(budget, step) }));
+function ScoreChart({values,previous}:{values:number[];previous?:number[]|undefined}){
+ const x=(i:number)=>X0+18+i*(X1-X0-36)/8,y=(v:number)=>Y1-v*(Y1-Y0-8);
+ const line=(list:number[])=>list.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+ return <svg class="sl-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Scores of nine models, smallest first: ${values.map(percent).join(', ')}.`}>
+  {[0,.5,1].map(v=><g><path class="sl-grid" d={`M${X0} ${y(v)}H${X1}`}/><text class="sl-tick" x={X0-6} y={y(v)+6} text-anchor="end">{v*100}</text></g>)}
+  <path class="sl-axis" d={`M${X0} ${Y0}V${Y1}H${X1}`}/>
+  {family.map((n,i)=>i%2===0&&<text class="sl-tick" x={x(i)} y={Y1+22} text-anchor="middle">{amount(n)}</text>)}
+  <text class="sl-tick" x={X1} y={Y1+45} text-anchor="end">Model size, in parameters</text>
+  <text class="sl-tick" x={X0+8} y={Y0+6}>Score, out of 100</text>
+  {previous&&<path class="sl-before" d={line(previous)}/>}
+  <path class="sl-line" d={line(values)}/>
+  {values.map((v,i)=><circle class="sl-dot is-score" cx={x(i)} cy={y(v)} r="7"/>)}
+ </svg>;
 }
-// The slider step (ten steps per doubling of model size) with the lowest toy loss.
-export function bestStep(budget: number) {
-  return scalingCurve(budget).reduce((a, b) => (b.loss < a.loss ? b : a)).step;
-}
-// Distance is scored in doublings: 100 points on the spot, 50 at 2× off, nothing at 4× off.
-export const guessPoints = (guess: number, best: number) => Math.max(0, 100 - 5 * Math.abs(guess - best));
-export const offBy = (guess: number, best: number) => 2 ** (Math.abs(guess - best) / 10);
-export function scalingStars(total: number): 0 | 1 | 2 | 3 {
-  return total >= 220 ? 3 : total >= 160 ? 2 : total >= 80 ? 1 : 0;
-}
-export const START_STEP = 0;
 
-const x = (step: number) => 52 + step * 5.3;
-const y = (loss: number) => 236 - (loss - 1) * 103;
-const number = (value: number) => value.toFixed(1);
-const path = (budget: number) => scalingCurve(budget).map((p, i) => `${i === 0 ? "M" : "L"}${x(p.step)},${y(p.loss)}`).join(" ");
-const times = (ratio: number) => `${ratio.toFixed(1)}×`;
-
-type Guess = { budget: number; step: number; best: number; points: number };
-
-export default function ScalingToy() {
-  const [round, setRound] = useState(0);
-  const [step, setStep] = useState(START_STEP);
-  const [guesses, setGuesses] = useState<Guess[]>([]);
-  const [announce, setAnnounce] = useState("");
-  const played = useRef(false);
-  const nextButton = useRef<HTMLButtonElement>(null);
-  const budget = trainingBudgets[round];
-  const revealed = guesses[round];
-  const finished = round >= trainingBudgets.length;
-  const point = budget ? scalingPoint(budget, step) : undefined;
-  const total = guesses.reduce((sum, g) => sum + g.points, 0);
-  useLayoutEffect(() => { if (revealed) nextButton.current?.focus(); }, [revealed]);
-
-  const move = (value: number) => {
-    if (revealed) return;
-    if (!played.current) { played.current = true; markPlayed("scaling-laws"); }
-    setStep(value);
-  };
-  const drop = () => {
-    if (!budget || revealed) return;
-    if (!played.current) { played.current = true; markPlayed("scaling-laws"); }
-    const best = bestStep(budget);
-    const points = guessPoints(step, best);
-    setGuesses([...guesses, { budget, step, best, points }]);
-    setAnnounce(`Budget ${budget}: the best size is ${number(2 ** (best / 10))} model units. Your guess, ${number(2 ** (step / 10))}, was ${times(offBy(step, best))} off. ${points} points.`);
-  };
-  const advance = () => { setRound(round + 1); setStep(START_STEP); setAnnounce(""); };
-  const replay = () => { setRound(0); setStep(START_STEP); setGuesses([]); setAnnounce(""); };
-
-  const meanOff = guesses.length ? 2 ** (guesses.reduce((sum, g) => sum + Math.abs(g.step - g.best), 0) / guesses.length / 10) : 1;
-  const result: GameResult = {
-    slug: "scaling-laws",
-    headline: `I found the sweet spot within ${times(meanOff)} on 3 budgets.`,
-    detail: "Each 4× bigger budget moved the toy’s best model size up about 2.6×. Kaplan et al. reported a similar trend in real training runs: put most extra compute into a bigger model.",
-    score: { value: total, max: 300, label: "Points" },
-    stars: scalingStars(total),
-    shareText: `I guessed the compute-optimal model size for 3 budgets, ${times(meanOff)} off on average. Scaling laws, played as a game.`,
-  };
-
-  return (
-    <div class="scaling-toy sl-game">
-      <GoalBar
-        goal="Guess the model size with the lowest loss before the curve is revealed."
-        status={finished ? "3 budgets played" : `Budget ${round + 1} / 3 · ${budget!.toLocaleString("en-US")} units`}
-        score={{ value: total, max: 300, label: "Points" }}
-      />
-      <p class="screen-reader-only" role="status">{announce}</p>
-      {finished || !budget || !point ? (
-        <>
-          <figure class="scaling-chart sl-chart">
-            <svg viewBox="0 0 400 298" role="img" aria-label="Your three guesses against the revealed toy loss curves.">
-              <g class="scaling-grid">{[1, 2, 3].map((loss) => <path d={`M52 ${y(loss)}H370`} />)}</g>
-              <path d="M52 37V236H370" fill="none" stroke="currentColor" />
-              {guesses.map((g, i) => <g class={`sl-final sl-final-${i}`}>
-                <path d={path(g.budget)} fill="none" stroke-width="2.5" />
-                <circle cx={x(g.best)} cy={y(scalingPoint(g.budget, g.best).loss)} r="9" fill="none" stroke="currentColor" stroke-width="2" />
-                <circle class="scaling-dot" cx={x(g.step)} cy={y(scalingPoint(g.budget, g.step).loss)} r="6" fill="var(--accent)" stroke="currentColor" stroke-width="2" />
-                <text x={x(g.best)} y={y(scalingPoint(g.budget, g.best).loss) + 30} text-anchor="middle" font-size="16" fill="currentColor">{g.budget.toLocaleString("en-US")}</text>
-              </g>)}
-              <g fill="currentColor" text-anchor="middle" font-size="19">{[0, 20, 40, 60].map((s) => <text x={x(s)} y="270">{2 ** (s / 10)}</text>)}<text x="210" y="294">Model units · equal ratios</text></g>
-            </svg>
-          </figure>
-          <ol class="sl-recap">{guesses.map((g) => <li><span>{`Budget ${g.budget.toLocaleString("en-US")}`}</span> <strong>{`${times(offBy(g.step, g.best))} off`}</strong> <span>{`${g.points} points`}</span></li>)}</ol>
-          <ResultCard result={result} onReplay={replay} />
-        </>
-      ) : (
-        <>
-          <p class="sl-rule">Budget = model size × text read. A bigger model learns more from each word, but at a fixed budget it reads fewer words.</p>
-          <figure class="scaling-chart sl-chart">
-            <svg viewBox="0 0 400 298" role="img" aria-labelledby="curve-title">
-              <title id="curve-title">{revealed ? `Toy loss across model sizes for budget ${budget}. Lowest at ${number(2 ** (revealed.best / 10))} model units.` : `Hidden toy loss curve for budget ${budget}. Your guess: ${number(point.model)} model units.`}</title>
-              <g class="scaling-grid">{[1, 2, 3].map((loss) => <path d={`M52 ${y(loss)}H370`} />)}</g>
-              <g fill="currentColor" font-size="19"><text x="52" y="23">Toy loss ↓ lower is better</text>{[1, 2, 3].map((loss) => <text x="16" y={y(loss) + 6}>{loss}</text>)}</g>
-              <path d="M52 37V236H370" fill="none" stroke="currentColor" />
-              {guesses.filter((g) => g.budget !== budget).map((g) => <path d={path(g.budget)} fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".6" />)}
-              {!revealed && <rect class="sl-fog" x="53" y="37" width="317" height="198" />}
-              {!revealed && <text class="sl-fog-label" x="211" y="140" text-anchor="middle" font-size="20">curve hidden</text>}
-              {revealed && <path class="sl-curve" d={path(budget)} fill="none" stroke="var(--deep)" stroke-width="3" pathLength={1} />}
-              <path class="sl-guess-line" d={`M${x(step)} 37V236`} />
-              {revealed && <circle class="sl-best" cx={x(revealed.best)} cy={y(scalingPoint(budget, revealed.best).loss)} r="10" fill="none" stroke="currentColor" stroke-width="2.5" />}
-              {revealed && <circle class="scaling-dot" cx={x(step)} cy={y(point.loss)} r="7" fill="var(--accent)" stroke="currentColor" stroke-width="2" />}
-              <path class="sl-guess-marker" d={`M${x(step)} 236l-8 12h16z`} />
-              <g fill="currentColor" text-anchor="middle" font-size="19">{[0, 20, 40, 60].map((s) => <text x={x(s)} y="270">{2 ** (s / 10)}</text>)}<text x="210" y="294">Model units · equal ratios</text></g>
-            </svg>
-          </figure>
-          <div class="toy-controls sl-controls">
-            <label for="model-size">Your guess · model size <output for="model-size">{number(point.model)} units</output></label>
-            <input id="model-size" dir="ltr" type="range" min="0" max="60" step="1" value={step} disabled={!!revealed}
-              aria-valuetext={`${number(point.model)} model units, ${number(point.text)} text units`}
-              onInput={(event) => move(Number(event.currentTarget.value))} />
-            <div class="range-ends" dir="ltr"><span>1 · small model, lots of text</span><span>64 · big model, little text</span></div>
-            <p class="sl-split" dir="ltr"><span>{`model ${number(point.model)}`}</span> × <span>{`text ${number(point.text)}`}</span> = <span>{budget.toLocaleString("en-US")}</span></p>
-          </div>
-          {revealed ? (
-            <div class="sl-reveal">
-              <p><strong>{revealed.points >= 90 ? "Right on the sweet spot." : revealed.points >= 50 ? "Close." : "The sweet spot was elsewhere."}</strong> {`Best: ${number(2 ** (revealed.best / 10))} units. You: ${number(point.model)}, ${times(offBy(step, revealed.best))} off, ${revealed.points} points.`}</p>
-              <button type="button" class="game-btn is-primary" ref={nextButton} onClick={advance}>{round + 1 < trainingBudgets.length ? "Next budget" : "See your result"}</button>
-            </div>
-          ) : (
-            <button type="button" class="game-btn is-primary sl-drop" onClick={drop}>Drop my guess</button>
-          )}
-        </>
-      )}
-      <p class="toy-note">An invented curve in toy units, shaped like Kaplan’s trade-off but not the paper’s fitted numbers.</p>
-    </div>
-  );
+type Step='size'|'size-shown'|'text'|'text-shown'|'answer'|'answer-shown'|'sudden'|'smooth'|'test'|'test-shown';
+const order:Step[]=['size','size-shown','text','text-shown','answer','answer-shown','sudden','smooth','test','test-shown'];
+export default function ScalingToy(){
+ const touch=usePlayed('scaling-laws');
+ const [step,setStep]=useState<Step>('size'),[guess,setGuess]=useState(startGuess(bets[0]));
+ const [logX,setLogX]=useState(false),[logY,setLogY]=useState(false);
+ const [misses,setMisses]=useState<number[]>([]),[picked,setPicked]=useState<number|null>(null);
+ const [score,setScore]=useState<Score>('token'),[length,setLength]=useState(5),[stayed,setStayed]=useState<boolean|null>(null);
+ const [result,setResult]=useState<GameResult|null>(null);
+ const panel=useRef<HTMLDivElement>(null),moved=useRef(false),root=useRef<HTMLDivElement>(null);
+ const inText=step==='text'||step==='text-shown',betting=order.indexOf(step)<4,part=betting?inText?2:1:3,seen=useRef(part);
+ usePart(root,part);
+ useLayoutEffect(()=>{if(!moved.current)return;moved.current=false;panel.current?.focus({preventScroll:true});if(seen.current===part)panel.current?.scrollIntoView({block:'nearest'});seen.current=part;},[step]);
+ const go=(next:Step)=>{touch();moved.current=true;setStep(next);};
+ const next=()=>go(order[order.indexOf(step)+1]!);
+ const bet=bets[inText?1:0],shown=step==='size-shown'||step==='text-shown';
+ const truth=lossOf(bet.law,bet.target);
+ const lock=()=>{setMisses(m=>[...m,missBy(bet,guess)]);next();};
+ const toText=()=>{setGuess(startGuess(bets[1]));setLogX(false);setLogY(false);go('text');};
+ const lengthText=length===1?'1 token':`${length} tokens`,values=curve(score,length),sudden=looksSudden(values);
+ const finish=()=>{
+  const [first=0,second=0]=misses,right=(picked===rightOption?1:0)+(stayed?1:0),calls=rightCalls(second,right);
+  setResult({slug:'scaling-laws',stars:scalingStars(second,right),score:{value:calls,max:3,label:'Right calls'},
+   headline:second<=8?`I predicted a training run from smaller ones, ${off(second)}% off.`:`I missed the bigger training run by ${off(second)}%.`,
+   detail:`You were ${off(first)}% off on ordinary axes and ${off(second)}% off with a choice of axes. ${right===2?'You also got both questions about sudden skills.':right===1?'You got one of the two questions about sudden skills.':'Both questions about sudden skills caught you out.'} The 2020 paper showed that loss falls along a smooth line, so small runs can predict a big one. Its advice on splitting a budget did not last: see Chinchilla.`,
+   shareText:`I predicted a language model’s loss after far more reading, ${off(second)}% off the published scaling law.`});
+ };
+ const replay=()=>{setStep('size');setGuess(startGuess(bets[0]));setLogX(false);setLogY(false);setMisses([]);setPicked(null);setScore('token');setLength(5);setStayed(null);setResult(null);};
+ const move=(value:number)=>{touch();setGuess(Math.min(HIGH,Math.max(LOW,Math.round(value*100)/100)));};
+ const axes=<div class="sl-axes" role="group" aria-label="Chart axes">
+  <button type="button" class="game-btn" aria-pressed={logX} onClick={()=>{touch();setLogX(!logX);}}>Across: ×10 steps</button>
+  <button type="button" class="game-btn" aria-pressed={logY} onClick={()=>{touch();setLogY(!logY);}}>Up: steps multiply</button>
+ </div>;
+ return <div class="later-game sl-game" ref={root}>
+  <GoalBar goal={betting?inText?'Predict the loss after more reading.':'Predict a bigger model’s loss: how badly it guesses the next piece of text.':'Make a sudden new skill appear, then vanish.'} status={result?'Done':betting?`Prediction ${inText?2:1} / 2`:'Part 2 / 2'}/>
+  {result?<ResultCard result={result} onReplay={replay}/>:<div class={`sl-board is-${step}`}>
+   <figure class="sl-figure" dir="ltr">
+    {betting?<LossChart bet={bet} guess={guess} logX={logX} logY={logY} shown={shown}/>:<ScoreChart values={step==='answer'||step==='test'||step==='test-shown'?curve('token',1):step==='answer-shown'?curve('whole',QUESTION.length):values} previous={step==='answer'||step==='test'||step==='test-shown'?undefined:curve('token',1)}/>}
+    {!betting&&step!=='answer'&&!step.startsWith('test')&&<figcaption>Dashed: the same nine models, scored one token at a time.</figcaption>}
+   </figure>
+   <div class="sl-panel" ref={panel} tabIndex={-1}>
+    {(step==='size'||step==='text')&&<>
+     <p class="sl-ask">{step==='size'?'Five models are trained. What loss will one ten times bigger reach?':'New question: same model, more reading. What loss after 20 billion tokens?'}</p>
+     {step==='text'&&<><p class="sl-hint">Switch the axes until your ruler can touch every dot. Then trust the ruler.</p>{axes}</>}
+     <label class="sl-slider" for="sl-guess"><span>Your guess for the loss</span> <output for="sl-guess">{guess.toFixed(2)}</output></label>
+     <input id="sl-guess" type="range" dir="ltr" min={LOW} max={HIGH} step={.01} value={guess} aria-valuetext={`Loss ${guess.toFixed(2)}`} onInput={e=>move(+e.currentTarget.value)}/>
+     <div class="sl-actions">
+      <button type="button" class="game-btn" onClick={()=>move(guess-.02)}>Lower</button>
+      <button type="button" class="game-btn" onClick={()=>move(guess+.02)}>Higher</button>
+      <button type="button" class="game-btn is-primary" onClick={lock}>Lock in my guess</button>
+     </div>
+    </>}
+    {shown&&<>
+     <p class="sl-verdict"><strong>{`${off(misses.at(-1)??0)}% off`}</strong> {`The published fit gives ${truth.toFixed(2)}. You said ${guess.toFixed(2)}.`}</p>
+     {step==='size-shown'?<><p>On these axes the trend bends, so there is nothing to lay a ruler on. Try the other axes. Your guess stays where it was.</p>{axes}<button type="button" class="game-btn is-primary" onClick={toText}>Predict again with new axes</button></>
+      :<><p>{logX&&logY?'With both axes multiplying, the dots line up. Each time the text grows tenfold, the loss falls by the same share, about a fifth.':'The dots only line up when both axes multiply. Switch them on and see where the line was heading.'}</p>{axes}<button type="button" class="game-btn is-primary" onClick={next}>Does a smooth line mean no surprises?</button></>}
+    </>}
+    {step==='answer'&&<>
+     <p class="sl-ask">These nine models improve smoothly, one token at a time. One gets 90% of tokens right. An answer is 20 tokens long, and all 20 must be right. How often is the whole answer right?</p>
+     <div class="game-choices sl-choices" role="group" aria-label="How often the whole answer is right">{QUESTION.options.map(o=><button type="button" onClick={()=>{touch();setPicked(o);setScore('whole');setLength(QUESTION.length);next();}}>{`${o}%`}</button>)}</div>
+    </>}
+    {step==='answer-shown'&&<>
+     <p class="sl-verdict"><strong>{picked===rightOption?'Right: 12%':`${picked}%? It is 12%`}</strong> <span dir="ltr">0.9 × 0.9 × … 20 times = 0.12</span></p>
+     <p>Now score all nine that way. The small ones sit at zero, then the skill seems to switch on.</p>
+     <button type="button" class="game-btn is-primary" onClick={()=>{setScore('token');setLength(5);next();}}>Give me the controls</button>
+    </>}
+    {(step==='sudden'||step==='smooth')&&<>
+     <p class="sl-ask">{step==='sudden'?'Make the jump. The five smallest models must score 2% or less, and the biggest at least 25%.':'Now make the jump vanish. The models and the answer length stay as they are.'}</p>
+     <div class="sl-axes" role="group" aria-label="How to score">
+      <button type="button" class="game-btn" aria-pressed={score==='token'} onClick={()=>{touch();setScore('token');}}>Count each token</button>
+      <button type="button" class="game-btn" aria-pressed={score==='whole'} onClick={()=>{touch();setScore('whole');}}>Whole answer or nothing</button>
+     </div>
+     <label class="sl-slider" for="sl-length"><span>Answer length</span> <output for="sl-length">{lengthText}</output></label>
+     <input id="sl-length" type="range" dir="ltr" min={1} max={MAX_LENGTH} step={1} value={length} disabled={step==='smooth'} aria-valuetext={lengthText} onInput={e=>{touch();setLength(+e.currentTarget.value);}}/>
+     <p class="sl-check" role="status">{`Fifth model: ${percent(values[4]!)}. Biggest: ${percent(values[8]!)}.`} {step==='sudden'?sudden?'That is a jump.':score==='token'?'A steady climb.':values[4]!>.02?'Still climbing early.':'Now even the biggest fails.':score==='token'?'The jump is gone.':'The jump is still there.'}</p>
+     <button type="button" class="game-btn is-primary" disabled={step==='sudden'?!sudden:score!=='token'} onClick={next}>{step==='sudden'?'Keep this jump':'Is it always the score?'}</button>
+    </>}
+    {step==='test'&&<>
+     <p class="sl-ask">Schaeffer and colleagues showed this in 2023. A year later, Du and colleagues re-marked two multiple-choice exams with smooth scores. What happened to the flat stretch?</p>
+     <div class="game-choices sl-choices is-two" role="group" aria-label="What happened to the flat stretch">
+      <button type="button" onClick={()=>{setStayed(false);next();}}>It became a smooth climb</button>
+      <button type="button" onClick={()=>{setStayed(true);next();}}>It stayed flat, then rose</button>
+     </div>
+    </>}
+    {step==='test-shown'&&<>
+     <p class="sl-verdict"><strong>{stayed?'Right: it stayed flat.':'No, it stayed flat.'}</strong> On both exams, models did no better than guessing until their training loss fell to about 2.2. Then they improved, on every score tried.</p>
+     <p>So some jumps come from the score, and some may not. Schaeffer’s team said the same: their result does not rule out real ones.</p>
+     <button type="button" class="game-btn is-primary" onClick={finish}>See my result</button>
+    </>}
+   </div>
+  </div>}
+  <p class="toy-note">{betting?'Dots and answers come from the fit Kaplan et al. published in 2020, not from single training runs.':'The nine models’ token scores are a curve we chose. What the scoring does to them is exact arithmetic.'}</p>
+ </div>;
 }

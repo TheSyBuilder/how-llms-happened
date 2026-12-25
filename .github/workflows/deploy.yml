@@ -26,8 +26,32 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      # The @base tests need a build served under the project-site path.
+      - run: npx astro build
+        env:
+          SITE_BASE: /how-llms-happened
+      - run: npm run test:e2e
+        env:
+          SITE_BASE: /how-llms-happened
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results
   deploy:
-    needs: build
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     permissions:
       pages: write

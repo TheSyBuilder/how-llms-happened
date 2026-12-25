@@ -13,13 +13,16 @@ const siteBase = (process.env.SITE_BASE ?? "").replace(/\/$/, "");
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "lineage.spec.ts",
   fullyParallel: true,
-  retries: 0,
+  // One retry on CI, where a slow shared runner would otherwise block a deploy. The report still lists the test as flaky.
+  retries: process.env.CI ? 1 : 0,
   reporter: "line",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
+    // The page scrolls smoothly, and Playwright clicks and taps while that is still moving: the press lands on whatever
+    // slid under it, or the scroll carries a game off screen and its clock stops. Visitors do not aim mid-scroll.
+    launchOptions: { args: ["--disable-smooth-scrolling"] },
   },
   webServer: {
     command: `node ${JSON.stringify(resolve("scripts/serve-dist.mjs"))}`,

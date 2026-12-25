@@ -1,28 +1,30 @@
-/* GPT-2 · Prompt golf. Tokens only; logical properties; prompt text stays LTR. */
-.g2-prompt, .g2-output { position: relative; margin-block: 0 12px; padding: 26px 14px 14px; border: 2px solid var(--ink); border-radius: var(--radius, 12px); font-size: 18px; line-height: 1.6; direction: ltr; unicode-bidi: isolate; text-align: left; }
-.g2-prompt { background: var(--paper); }
-.g2-output { background: var(--surface); border-style: dashed; transition: background-color 200ms ease; }
-.g2-output.is-hit { background: color-mix(in srgb, var(--accent) 35%, var(--surface)); border-style: solid; }
-.g2-prompt p, .g2-output p { margin: 0; }
-.g2-prompt .g2-examples { margin-block-end: 6px; }
-.g2-tag { position: absolute; inset-block-start: 6px; inset-inline-start: 14px; color: var(--muted); font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
-.g2-cue { padding: 1px 6px; background: var(--accent); color: var(--on-accent); border-radius: 6px; font-family: ui-monospace, monospace; font-size: .9em; }
-.g2-caret { color: var(--muted); }
-.g2-help { margin: 4px 0 10px; color: var(--muted); font-size: 14px; }
-.g2-deck { display: flex; flex-wrap: wrap; gap: 8px; direction: ltr; }
-.g2-deck button { min-block-size: 48px; min-inline-size: 56px; padding: 8px 14px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; cursor: pointer; transition: transform 120ms ease, box-shadow 120ms ease; }
-.g2-deck button code { font-size: 17px; background: none; color: inherit; }
-.g2-deck button:hover:not(:disabled) { transform: translate(-2px, -2px); box-shadow: var(--shadow-hard, 4px 4px 0 var(--ink)); }
-.g2-deck button:disabled { opacity: .45; cursor: default; }
-.g2-actions, .g2-holed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block-start: 12px; }
-.g2-holed p { flex: 1 1 200px; margin: 0; }
-.g2-scorecard { inline-size: 100%; margin-block-end: 8px; border-collapse: collapse; font-size: 15px; }
-.g2-scorecard caption { text-align: start; font: 600 16px var(--display); margin-block-end: 6px; }
-.g2-scorecard th, .g2-scorecard td { padding: 6px 8px; border-block-end: 1px solid var(--line); text-align: start; }
-.g2-scorecard thead th { color: var(--muted); font-size: 13px; }
-.g2-scorecard td { font-variant-numeric: tabular-nums; }
-.g2-challenge-heading { margin-block: 40px 0; font: 700 clamp(22px, 4vw, 30px)/1.2 var(--display); }
-@media (prefers-reduced-motion: reduce) {
-  .g2-output, .g2-deck button { transition: none; }
-  .g2-deck button:hover:not(:disabled) { transform: none; box-shadow: none; }
-}
+/* GPT-2 · why a cue can act as a task. Tokens only; logical properties; prompt and page text stay LTR. */
+.g2-paper { position:relative; margin-block:0 12px; padding:30px 16px 16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); font-size:clamp(18px, 2.4vw, 22px); line-height:1.55; text-align:left; }
+.g2-paper p { margin:0; max-inline-size:none; }
+.g2-tag { position:absolute; inset-block-start:9px; inset-inline-start:16px; color:var(--muted); font:600 13px/1.2 var(--body); }
+.g2-cue { padding:1px 7px; background:var(--accent); color:var(--on-accent); border-radius:6px; font-weight:700; }
+.g2-written { font-weight:700; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
+.g2-gap { display:inline-block; min-inline-size:72px; border-block-end:3px dashed var(--ink); color:var(--muted); text-align:center; }
+.g2-game .g2-choices { grid-template-columns:repeat(auto-fit, minmax(min(100%, 135px), 1fr)); margin-block:12px; }
+.g2-choices button { font-size:16px; padding:8px 10px; }
+.g2-said p { margin:0 0 12px; max-inline-size:62ch; }
+.g2-next { margin-block-end:14px; }
+.g2-count { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 14px; color:var(--muted); font-size:15px; max-inline-size:none; }
+.g2-count b { padding:1px 9px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-pill); font-variant-numeric:tabular-nums; }
+.g2-count b:first-of-type { border:2px solid var(--ink); }
+.g2-game .g2-heading { margin:6px 0 8px; font:600 16px/1.3 var(--display); }
+.g2-pages { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap:10px; margin:0 0 14px; padding:0; list-style:none; }
+.g2-pages li { margin:0; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); font-size:15px; line-height:1.5; }
+.g2-pages li.is-lit { border:2px solid var(--ink); padding:9px 11px; background:var(--surface); }
+.g2-pages li.is-out { border-style:dashed; }
+.g2-pages li.is-out p { color:var(--muted); text-decoration:line-through; }
+.g2-pages p { margin:0; text-align:left; max-inline-size:none; }
+.g2-page-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; margin-block-end:4px; }
+.g2-page-head b { font:600 15px/1.3 var(--display); }
+.g2-page-head .game-btn { padding:4px 14px; font-size:14px; }
+.g2-used { color:var(--muted); font-size:13px; }
+.g2-lit { background:var(--accent); color:var(--on-accent); padding:0 3px; border-radius:4px; font-weight:600; }
+.g2-facts { margin-block:0 16px; max-inline-size:62ch; }
+.g2-real { margin-block:18px 0; }
+@media (max-width:480px) { .g2-game .g2-choices { grid-template-columns:1fr 1fr; gap:8px; } .g2-choices button { min-block-size:48px; } }
+.g2-intro { margin: 0 0 10px; max-inline-size: 62ch; font-size: 16px; line-height: 1.45; }

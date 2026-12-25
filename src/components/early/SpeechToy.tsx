@@ -3,53 +3,73 @@ import '../../styles/games/speech.css';
 import {useEffect,useRef,useState} from 'preact/hooks';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
+import {usePart} from '../game/usePart';
 import {markPlayed} from '../../lib/progress';
-import {decodePhrase,decoderScore,speechRounds,speechStars} from './speech-game';
+import {withWords,W1} from '../sentence/words';
+import {decodePhrase,decoderScore,predicted,product,speechRounds,speechStars} from './speech-game';
 const slug='speech',total=speechRounds.length;
-const pct=(n:number)=>`${Math.round(n*100)}%`;
+const reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What the board shows: the sound scores, then the language scores, then their products, then how the prediction did.
+const SOUND=0,LANGUAGE=1,PRODUCT=2,VERDICT=3;
+const Score=({name,value,shown,best}:{name:string;value:number;shown:boolean;best?:boolean})=><div class={`speech-score${best?' is-best':''}`}><span>{name}</span><span class="speech-track"><i style={`--value:${shown?value:0}`}/></span><b dir="ltr">{shown?value.toFixed(2):'?'}</b></div>;
 export default function SpeechToy(){
  const [round,setRound]=useState(0);
  const [answers,setAnswers]=useState<(0|1)[]>([]);
+ const [stage,setStage]=useState(SOUND);
+ const root=useRef<HTMLDivElement>(null);usePart(root,round);
  const [voice,setVoice]=useState(false);
- const played=useRef(false),nextButton=useRef<HTMLButtonElement>(null),hearButton=useRef<HTMLButtonElement>(null);
+ const played=useRef(false),nextButton=useRef<HTMLButtonElement>(null),firstChoice=useRef<HTMLButtonElement>(null);
  useEffect(()=>{setVoice(typeof speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined');return ()=>{try{speechSynthesis.cancel();}catch{}};},[]);
  const touch=()=>{if(!played.current){played.current=true;markPlayed(slug);}};
  const speak=(text:string)=>{
   touch();if(!voice)return;
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u);}catch{}
  };
- const finished=round>=total,current=speechRounds[Math.min(round,total-1)]!,answered=answers.length>round;
- const answer=(i:0|1)=>{if(answered)return;touch();setAnswers(a=>[...a,i]);requestAnimationFrame(()=>nextButton.current?.focus());};
- const next=()=>{const n=round+1;setRound(n);if(n<total){speak(speechRounds[n]!.sounds);requestAnimationFrame(()=>hearButton.current?.focus());}};
- const replay=()=>{setRound(0);setAnswers([]);requestAnimationFrame(()=>hearButton.current?.focus());};
- const mine=answers.filter((a,i)=>a===speechRounds[i]!.meant).length,withLm=decoderScore(true),soundOnly=decoderScore(false);
- const result:GameResult={slug,headline:mine>withLm?`You heard ${mine} of 5. The 1975-style decoder got ${withLm}.`:`You got ${mine} of 5. The 1975-style decoder got ${withLm}.`,detail:`Sound alone got ${soundOnly} of 5. The language model fixed most mix-ups, but it only sees two words, so it missed the goalie.`,score:{value:mine,max:5,label:'You'},stars:speechStars(mine),shareText:`"Wreck a nice beach": I got ${mine}/5, a 1975-style speech decoder got ${withLm}/5, and sound alone got ${soundOnly}/5.`};
- const done=answers.length;
- const lmSoFar=speechRounds.slice(0,done).filter(r=>decodePhrase(r,true).pick===r.meant).length;
- const status=finished?'All 5 rounds heard.':`Round ${Math.min(round+1,total)} / 5`;
- const sound=decodePhrase(current,false),lm=decodePhrase(current,true),picked=answers[round];
- return <div class="speech-game">
-  <GoalBar goal="Hear 5 sound-alike phrases. Pick what was meant, and beat the decoder." status={status}/>
+ const finished=round>=total,current=speechRounds[Math.min(round,total-1)]!,answered=answers.length>round,judged=stage===VERDICT;
+ // The sum runs in front of the player before their prediction is judged.
+ useEffect(()=>{
+  if(!answered||judged)return;
+  if(reduced()){setStage(VERDICT);return;}
+  const timer=setTimeout(()=>setStage(s=>s+1),stage===SOUND?150:900);return ()=>clearTimeout(timer);
+ },[answered,judged,stage]);
+ useEffect(()=>{if(answered&&judged)nextButton.current?.focus({preventScroll:true});},[answered,judged]);
+ const answer=(i:0|1)=>{if(answered)return;touch();setAnswers(a=>[...a,i]);};
+ const next=()=>{const n=round+1;setRound(n);setStage(SOUND);if(n<total){speak(speechRounds[n]!.sounds);requestAnimationFrame(()=>firstChoice.current?.focus({preventScroll:true}));}};
+ const replay=()=>{setRound(0);setAnswers([]);setStage(SOUND);requestAnimationFrame(()=>firstChoice.current?.focus());};
+ const {right:mine,mistakes}=predicted(answers),misses=total-decoderScore(true),settled=judged?round+1:round;
+ const result:GameResult={slug,headline:`You predicted ${mine} of the decoder’s ${total} choices.`,detail:mistakes===misses?'You even saw its mistakes coming, because you knew it reads only two words back.':'It misses any clue more than two words back, even one that is plain to you.',idea:`The 1975 paper scored every guess twice, for the sound and for how likely the words are. Here, sound alone gets ${decoderScore(false)} of ${total} phrases right, and the two together get ${decoderScore(true)}.`,score:{value:mine,max:total,label:'Predicted'},stars:speechStars(mine,mistakes),shareText:`Wreck a nice beach, or recognize speech? I predicted ${mine}/${total} of a toy speech decoder’s choices.`};
+ const picked=answers[round],lm=decodePhrase(current,true).pick,said=current.options[current.meant];
+ const status=finished?`All ${total} phrases done.`:`Phrase ${round+1} / ${total} · ${predicted(answers.slice(0,settled)).right} predicted`;
+ const [before,after]=current.context.split(`${current.cue} ___`) as [string,string];
+ return <div class="speech-game" ref={root}>
+  <GoalBar goal="You know what was said. Predict what the computer will write." status={status}/>
   {finished?<ResultCard result={result} onReplay={replay}/>:<>
-   <p class="speech-context" lang="en" dir="ltr">{current.context}</p>
-   <div class="speech-listen">
-    {voice&&<button type="button" ref={hearButton} class="game-btn is-primary" onClick={()=>speak(current.sounds)}><span aria-hidden="true">▶</span> Hear it</button>}
-    <p class="speech-sounds">Sounds like <q lang="en" dir="ltr">{current.sounds}</q></p>
+   <div class="speech-said">
+    <p class="speech-context"><span class="speech-label">The speaker says</span> <span lang="en" dir="ltr" translate={false}>{before}<mark class={stage>=LANGUAGE?'is-read':''}>{current.cue}</mark> <strong>{said}</strong>{after}</span></p>
+    {voice&&<button type="button" class="game-btn" onClick={()=>speak(current.sounds)}><span aria-hidden="true">▶</span> Hear it</button>}
    </div>
-   <div class="game-choices" role="group" aria-label="What was meant?">
-    {current.options.map((o,i)=><button type="button" key={o} lang="en" dir="ltr" disabled={answered} aria-pressed={picked===i} class={answered?(i===current.meant?'is-right':picked===i?'is-wrong':''):''} onClick={()=>answer(i as 0|1)}>{o}</button>)}
+   {round===0&&!answered&&<p class="speech-why">A decoder is the part that turns sound into words. This one also uses a trigram model, which reads two words and guesses what comes next.</p>}
+   <p class="speech-ask" id="speech-ask">Which phrase will the decoder write?</p>
+   <div class="speech-board" role="group" aria-labelledby="speech-ask">
+    {current.options.map((o,i)=>{const option=i as 0|1;return <div class={`speech-option${stage>=PRODUCT&&lm===i?' is-pick':''}`} key={o}>
+     <button type="button" ref={i===0?firstChoice:null} lang="en" dir="ltr" translate={false} disabled={answered} aria-pressed={picked===i} class={judged?(i===lm?'is-right':picked===i?'is-wrong':''):''} onClick={()=>answer(option)}>{o}</button>
+     <div class="speech-sum">
+      <Score name="Sound" value={current.acoustic[option]} shown/>
+      <span class="speech-sign" aria-hidden="true">×</span>
+      <Score name="Language" value={current.prior[option]} shown={stage>=LANGUAGE}/>
+      <span class="speech-sign" aria-hidden="true">=</span>
+      <Score name="Both" value={product(current,option)} shown={stage>=PRODUCT} best={stage>=PRODUCT&&lm===i}/>
+     </div>
+    </div>;})}
    </div>
-   <p class="speech-verdict" role="status">{answered?(picked===current.meant?'You heard it right.':'Not quite.'):''}</p>
-   {answered&&<div class="speech-reveal">
-    <p class="speech-tally">{`You ${mine} · Decoder ${lmSoFar}`}</p>
-    {[{name:'Sound only',d:sound,why:'Acoustic match alone.'},{name:'Sound × language model',d:lm,why:`The language model only sees “${current.cue}” before the gap.`}].map(row=><div class={`speech-decoder${row.d.pick===current.meant?' is-right':' is-wrong'}`} key={row.name}>
-     <p class="speech-decoder-head"><b>{row.name}</b><span>{row.d.pick===current.meant?'Right':'Wrong'}</span></p>
-     {current.options.map((o,i)=><div class={`game-meter${i===row.d.pick?' is-good':''}`} key={o}><span class="game-meter-label"><span lang="en" dir="ltr">{o}</span><b dir="ltr">{pct(row.d.share[i]!)}</b></span><span class="game-meter-track"><span class="game-meter-fill" style={`--value:${row.d.share[i]}`}/></span></div>)}
-     <p class="speech-why">{row.why}</p>
-    </div>)}
-    <button type="button" ref={nextButton} class="game-btn is-primary" onClick={next}>{round+1<total?'Next phrase':'See the score'}</button>
-   </div>}
+   <p class="speech-why">{withWords(answered&&stage<LANGUAGE?'':answered?`The language score says how likely each phrase is after “${W1}”.`:`Sound says how well a phrase fits the noise. Language is hidden for now: how likely is each phrase after “${W1}”? The decoder sees no other words.`,current.cue)}</p>
+   <div class="speech-reveal" role="status">{judged&&<>
+    <p class="speech-verdict">{picked===lm?'You predicted it.':'It wrote the other one.'}</p>
+    <p>{current.why}</p>
+    <p>{lm===current.meant?'That is what the speaker said.':'That is not what the speaker said. The clue sits more than two words back, where this decoder cannot look.'}</p>
+   </>}</div>
+   {judged&&<button type="button" ref={nextButton} class="game-btn is-primary speech-next" onClick={next}>{round+1<total?'Next phrase':'See the score'}</button>}
   </>}
-  <p class="toy-note">Invented sound and prior scores and your browser’s voice; no real recogniser is listening.</p>
+  <p class="toy-note">The sound and language scores are invented, and the voice is your browser’s. Nothing here listens.</p>
  </div>;
 }

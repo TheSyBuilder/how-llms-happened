@@ -1,0 +1,13 @@
+/* Measured results redrawn from the papers. */
+.paper-figure .grid { stroke:var(--line); }
+.paper-figure :is(.line-look,.line-fixed) path { fill:none; stroke:var(--ink); stroke-width:4; }
+.paper-figure .line-fixed path { stroke-dasharray:9 6; stroke-width:3; }
+.paper-figure circle { fill:var(--surface); stroke:var(--ink); stroke-width:2.5; }
+.paper-figure .line-look circle { fill:var(--accent); }
+.paper-figure .reach { fill:none; stroke:var(--muted); stroke-width:1.5; }
+.paper-figure .is-first .reach { stroke:var(--ink); stroke-width:5; }
+.paper-figure .handoff { stroke:var(--ink); stroke-width:2; stroke-dasharray:3 4; }
+.paper-figure .time { fill:var(--ink); }
+.paper-figure .time.is-conv { fill:var(--accent); stroke:var(--ink); stroke-width:2; }
+.paper-figure .tile-word { font-size:15px; }
+.paper-figure svg { overflow:visible; }

@@ -1,115 +1,144 @@
 import '../../i18n/preact';
 import '../../styles/games/mixture-of-experts.css';
-import {useEffect,useRef,useState} from 'preact/hooks';
+import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks';
+import {withSiteBase} from '../../i18n/core';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
-import {ownsGameKey,useGameActive} from '../game/useGameActive';
-import {starsFor,usePlayed} from './played';
+import {usePart} from '../game/usePart';
+import {reducedMotion,usePlayed} from './played';
+import {type Batch,type Net,type Pass} from './moe-train';
+import {EXPERTS,STEPS,TRIES,biggest,makeData,mark,moeStars,nameFits,names,sideOf,splitOf,startTraining,strengths,wins,type Fit,type Split} from './moe-game';
 
-export const DURATION=30,ARRIVE=.7,SLOTS=2,WORK=3.2,QUEUE=3;
-export const experts=[
- {name:'A',kind:'Numbers',words:['7','42','1991','3.14','100']},
- {name:'B',kind:'Places',words:['Paris','Lagos','Lima','Oslo','Kyoto']},
- {name:'C',kind:'Verbs',words:['run','sing','build','read','swim']}
-];
-export type Token={id:number;kind:number;word:string;at:number};
-export type Sim={t:number;stream:Token[];next:number;queue:Token[];slots:number[][];points:number;processed:number;matched:number;dropped:number};
-// A seeded stream: half numbers, then places, then verbs, so the numbers expert is always the crowded one.
-export function makeStream(seed:number):Token[]{
- let s=seed>>>0;const rand=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/2**32;
- const out:Token[]=[];
- for(let i=0,at=.4;at<DURATION;i++,at=Math.round((at+ARRIVE)*100)/100){const r=rand(),kind=r<.5?0:r<.8?1:2;out.push({id:i,kind,word:experts[kind]!.words[Math.floor(rand()*5)]!,at});}
- return out;
+type Data={train:Batch;test:Batch};
+let cache:Promise<Data>|undefined;
+function loadLetters(){
+ cache??=fetch(withSiteBase('/data/early-vectors.json')).then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json();}).then(json=>makeData(json.words));
+ cache.catch(()=>{cache=undefined;});
+ return cache;
 }
-export const newSim=(seed:number):Sim=>({t:0,stream:makeStream(seed),next:0,queue:[],slots:[[],[],[]],points:0,processed:0,matched:0,dropped:0});
-// Move the clock: tokens arrive (the oldest waiting token overflows when the queue is full) and finished slots free up.
-export function advance(sim:Sim,time:number):Sim{
- const s={...sim,t:Math.min(time,DURATION),queue:[...sim.queue]};
- while(s.next<s.stream.length&&s.stream[s.next]!.at<=s.t){if(s.queue.length>=QUEUE){s.queue.shift();s.dropped++;}s.queue.push(s.stream[s.next]!);s.next++;}
- s.slots=sim.slots.map(list=>list.filter(until=>until>s.t));
- return s;
-}
-export const hasRoom=(sim:Sim,expert:number)=>(sim.slots[expert]?.length??SLOTS)<SLOTS;
-// Send the front token to one expert. A full expert drops it; its specialist earns 3 points, any other expert 2.
-export function route(sim:Sim,expert:number):Sim{
- const token=sim.queue[0];if(!token)return sim;
- const s={...sim,queue:sim.queue.slice(1),slots:sim.slots.map(l=>[...l])};
- if(!hasRoom(sim,expert)){s.dropped++;return s;}
- s.slots[expert]!.push(s.t+WORK);s.processed++;
- if(token.kind===expert){s.matched++;s.points+=3;}else s.points+=2;
- return s;
-}
-// The comparison: routes every token the instant it arrives, to its specialist when there is room, else to the emptiest expert.
-export function learnedRouter(seed:number):Sim{
- let sim=newSim(seed);
- for(const token of sim.stream){
-  sim=advance(sim,token.at);
-  const open=[0,1,2].filter(e=>hasRoom(sim,e)).sort((a,b)=>sim.slots[a]!.length-sim.slots[b]!.length);
-  sim=route(sim,hasRoom(sim,token.kind)?token.kind:open[0]??token.kind);
+const pct=(v:number)=>`${(v*100).toFixed(1)}%`,whole=(v:number)=>`${Math.round(v*100)}%`;
+const letter=(n:number)=>String.fromCharCode(96+n);
+const TOTAL=7795,USED=2307,WATCH=900;
+// A few held-out words from late in the marking pass, where a full expert has already closed its door.
+function samples(data:Batch,count:number,wanted:number){
+ const words:number[][]=[];
+ for(let i=Math.floor(count*.8);i<count&&words.length<wanted;i++){
+  if(data.x[i*3+1]!==0)continue;const at=[i];while(i+1<count&&data.x[(i+1)*3+1]!==0)at.push(++i);
+  if(at.length>=4&&at.length<=6&&i+1<count)words.push(at);
  }
- return advance(sim,DURATION);
+ return words;
 }
-export const moeStars=(mine:number,router:number)=>starsFor(router?mine/router:0,[.5,.75,.92]);
-// Layouts that type another script (Arabic ٢) report the physical digit in e.code. Latin layouts keep e.key.
-const digitKey=(e:KeyboardEvent)=>/^[^\x00-\x7f]+$/u.test(e.key)?/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]??e.key:e.key;
-
+function Parts({active}:{active:number}){
+ return <div class="moe-parts"><span class="moe-blocks" aria-hidden="true"><i class="is-shared"/>{Array.from({length:EXPERTS},(_,e)=><i class={e===active?'is-used':''}>{names[e]}</i>)}</span>
+  <p><b>{TOTAL.toLocaleString('en-US')}</b> numbers in the model. This letter used <b>{USED.toLocaleString('en-US')}</b>: the shared part and one expert.</p></div>;
+}
+type Try={strength:number;pass:Pass;won:boolean};
+type Step='predict'|'alone'|'alone-shown'|'tune'|'train'|'name'|'named';
 export default function MixtureOfExperts(){
  const touch=usePlayed('mixture-of-experts');
- const [seed,setSeed]=useState(()=>Date.now());const [sim,setSim]=useState(()=>newSim(seed));
- const [running,setRunning]=useState(false);const [result,setResult]=useState<GameResult|null>(null);
- const [flash,setFlash]=useState('');
- const clock=useRef({elapsed:0,last:0}),root=useRef<HTMLDivElement>(null),active=useGameActive(root);
- useEffect(()=>{
-  if(!running||!active)return undefined;
-  clock.current.last=performance.now();
-  const timer=setInterval(()=>{
-   const now=performance.now();clock.current.elapsed+=Math.min(.25,(now-clock.current.last)/1000);clock.current.last=now;
-   setSim(s=>advance(s,clock.current.elapsed));
-  },100);
-  // Charge the part of a tick played before a pause, so pausing never adds time.
-  return ()=>{clearInterval(timer);clock.current.elapsed+=Math.min(.25,(performance.now()-clock.current.last)/1000);};
- },[running,active]);
- useEffect(()=>{
-  if(!running||sim.t<DURATION)return;
-  setRunning(false);
-  const router=learnedRouter(seed),stars=moeStars(sim.points,router.points),share=router.points?Math.round(sim.points/router.points*100):0;
-  setResult({slug:'mixture-of-experts',stars,score:{value:sim.points,label:'Points'},
-   headline:sim.points>=router.points?`I out-routed the learned router: ${sim.points} points to ${router.points}.`:`I scored ${sim.points} points routing tokens. The learned router scored ${router.points}.`,
-   detail:`You processed ${sim.processed} tokens, sent ${sim.matched} to their specialist and dropped ${sim.dropped}. The router processed ${router.processed} and dropped ${router.dropped}.`,
-   shareText:`I played router for a mixture-of-experts model: ${sim.processed} tokens in 30 seconds, ${share}% of a learned router’s score.`});
- },[sim.t,running]);
- const send=(expert:number)=>{
-  if(!running||!sim.queue[0])return;
-  const full=!hasRoom(sim,expert);setFlash(full?`Expert ${experts[expert]!.name} was full. Token dropped.`:'');
-  setSim(s=>route(s,expert));
+ const [data,setData]=useState<Data|null>(null),[failed,setFailed]=useState(false);
+ const [seed,setSeed]=useState(1),[step,setStep]=useState<Step>('predict'),[call,setCall]=useState<Split|null>(null);
+ const [live,setLive]=useState<Pass|null>(null),[at,setAt]=useState(0),[lone,setLone]=useState(0),[took,setTook]=useState(0);
+ const [dial,setDial]=useState(0),[tries,setTries]=useState<Try[]>([]),[focus,setFocus]=useState(0);
+ const [fits,setFits]=useState<Fit[]>([]),[named,setNamed]=useState(''),[result,setResult]=useState<GameResult|null>(null);
+ const net=useRef<Net|null>(null),frame=useRef(0),panel=useRef<HTMLDivElement>(null),moved=useRef(false),root=useRef<HTMLDivElement>(null);
+ const load=()=>{setFailed(false);loadLetters().then(setData,()=>setFailed(true));};
+ useEffect(()=>{load();return ()=>cancelAnimationFrame(frame.current);},[]);
+ const part=step==='predict'||step==='alone'||step==='alone-shown'?1:step==='tune'||step==='train'?2:3,seen=useRef(part);
+ usePart(root,part);
+ useLayoutEffect(()=>{if(!moved.current)return;moved.current=false;panel.current?.focus({preventScroll:true});if(seen.current===part)panel.current?.scrollIntoView({block:'nearest'});seen.current=part;},[step]);
+ const go=(next:Step)=>{moved.current=true;setStep(next);};
+ // Real training, a slice per frame so the page stays responsive. Reduced motion shows four snapshots.
+ const train=(strength:number,after:(net:Net)=>void)=>{
+  if(!data)return;const job=startTraining(data.train,seed,strength);net.current=job.net;
+  const still=reducedMotion();let shown=-1;
+  const paint=(done:number)=>{setAt(done);setLive(mark(job.net,data.test,true,WATCH));};
+  paint(0);
+  const loop=()=>{
+   const stop=performance.now()+12;let done=0,n=0;
+   do{done=job.step(2);n+=2;}while(!job.done()&&n<10&&performance.now()<stop);
+   if(job.done()){setAt(STEPS);after(job.net);return;}
+   const part=still?Math.floor(done/250):Math.floor(done/20);if(part!==shown){shown=part;paint(done);}
+   frame.current=requestAnimationFrame(loop);
+  };
+  frame.current=requestAnimationFrame(loop);
  };
- useEffect(()=>{
-  if(!running)return undefined;
-  const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.metaKey||e.ctrlKey||e.altKey||!ownsGameKey(root.current,e))return;const i=['1','2','3'].indexOf(digitKey(e));if(i>=0){e.preventDefault();send(i);}};
-  window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key);
- });
- const start=()=>{touch();clock.current.elapsed=0;setFlash('');setSim(newSim(seed));setRunning(true);};
- const replay=()=>{const next=Date.now();setSeed(next);setSim(newSim(next));setResult(null);setFlash('');};
- const left=Math.ceil(DURATION-sim.t),front=sim.queue[0];
+ const predict=(guess:Split)=>{
+  touch();setCall(guess);go('alone');
+  train(0,trained=>{const pass=mark(trained,data!.test);setLive(pass);setTook(biggest(pass));setLone(mark(trained,data!.test,false).right);go('alone-shown');});
+ };
+ const attempt=()=>{
+  touch();const strength=strengths[dial]!;go('train');
+  train(strength,trained=>{
+   const pass=mark(trained,data!.test),won=wins(pass,lone);setLive(pass);setTries(list=>[...list,{strength,pass,won}]);
+   setFocus(pass.counts.indexOf(Math.max(...pass.counts)));go('tune');
+  });
+ };
+ const name=(id:string)=>{touch();setNamed(id);setFits(nameFits(data!.test,live!,focus).sort((a,b)=>b.fit-a.fit));go('named');};
+ const last=tries.at(-1),won=!!last?.won,out=tries.length>=TRIES,called=splitOf(took)===call,side=last?sideOf(last.strength):'good',busiest=last?last.pass.counts.indexOf(Math.max(...last.pass.counts)):0;
+ const sides=new Set(tries.map(t=>sideOf(t.strength)));
+ const finish=()=>{
+  const best=tries.reduce((a,b)=>b.pass.right>a.pass.right?b:a);
+  setResult({slug:'mixture-of-experts',stars:moeStars(won,tries.length,called),score:{value:tries.length,max:TRIES,label:'Training runs'},
+   headline:won?`My ${EXPERTS} experts beat one, using ${whole(USED/TOTAL)} of the model per letter.`:'My eight experts never beat one.',
+   detail:won?`${tries.length===1?'You found a push that works on the first run.':`You found a push that works in ${tries.length} runs.`} They guessed ${pct(last!.pass.right)} of next letters, and a lone expert with the same work per letter got ${pct(lone)}. Switch Transformers (2021) showed that a language model can grow this way, with one expert per token, without more work for each token.`:`${sides.size>1?'You tried pushes on both sides of the ones that work.':side==='weak'?'Your pushes were all too weak.':'Your pushes were all too strong.'} A push of 0.1 would have done it. Your best run guessed ${pct(best.pass.right)} of next letters, and a lone expert got ${pct(lone)}. Switch Transformers (2021) needed a push like this too, to keep its experts evenly used.`,
+   shareText:won?`I trained a tiny mixture of experts in my browser. ${EXPERTS} experts beat one, and each letter used only ${whole(USED/TOTAL)} of the model.`:'I trained a tiny mixture of experts in my browser, and eight experts never beat one.'});
+ };
+ const replay=()=>{cancelAnimationFrame(frame.current);setSeed(s=>s%6+1);setStep('predict');setCall(null);setLive(null);setAt(0);setLone(0);setDial(0);setTries([]);setFits([]);setNamed('');setResult(null);};
+ const training=step==='alone'||step==='train',naming=step==='name'||step==='named',count=live?.took.length??0;
+ const room=Math.ceil(count/EXPERTS*1.25),words=data&&live?samples(data.test,count,4):[];
+ const shares=live?live.counts.map(c=>c/count):Array<number>(EXPERTS).fill(0),active=live&&words[0]?live.took[words[0][0]!]!:-1;
  return <div class="later-game moe-game" ref={root}>
-  <GoalBar goal="Route tokens to experts for 30 seconds. A token scores 3 points at its specialist, 2 anywhere else, 0 if dropped." status={running?`${sim.processed} processed · ${sim.dropped} dropped`:result?'Done':'Ready'} score={{value:sim.points,label:'Points'}}/>
+  <GoalBar goal="Get eight experts to beat one working alone." status={result?'Done':training?`Training: ${Math.round(at/STEPS*100)}%`:naming?'Name an expert':step==='tune'?`${TRIES-tries.length} training ${TRIES-tries.length===1?'run':'runs'} left`:''} {...(lone?{score:{value:Math.round(lone*1000)/10,label:'To beat (%)'}}:{})}/>
   {result?<ResultCard result={result} onReplay={replay}/>:<>
-   <div class="moe-top">
-    <span class={`game-timer${running&&left<=5?' is-low':''}`} role="timer" aria-label={`${left} seconds left`}>{`0:${String(left).padStart(2,'0')}`}</span>
-    {!running&&<button type="button" class="game-btn is-primary" onClick={start}>Start routing</button>}
-    <span class="moe-rule">{`Each expert has ${SLOTS} slots. A token takes ${WORK} seconds.`}</span>
+   <Parts active={naming?focus:active}/>
+   <div class={`moe-board is-${step}`}>
+    <div class="moe-picture" role="img" aria-label={live?`Share of letters per expert: ${shares.map((s,e)=>`${names[e]} ${whole(s)}`).join(', ')}. Dropped: ${whole(live.dropped)}.`:'A router above eight experts, before training.'}>
+     <div class="moe-words" dir="ltr" lang="en" translate={false}>{words.length?words.map(word=><span class="moe-word">{word.map(i=>{const e=live!.took[i]!,kept=live!.kept[i]!;return <span class={`moe-letter${kept?'':' is-dropped'}${naming&&e===focus?' is-focus':''}`}><b>{letter(data!.test.x[i*3+2]!)}</b><small>{names[e]}</small></span>;})}</span>):<span class="moe-word">{[...'router'].map(l=><span class="moe-letter"><b>{l}</b><small>?</small></span>)}</span>}</div>
+     <div class="moe-bars" dir="ltr">{shares.map((s,e)=>{const over=Math.max(0,s-room/Math.max(1,count));return <span class={`moe-bar${naming&&e===focus?' is-focus':''}`}><span class="moe-track"><i style={`block-size:${(s-over)*100}%`}/>{over>0&&<i class="is-over" style={`block-size:${over*100}%`}/>}</span><b>{names[e]}</b><small>{live?whole(s):'0%'}</small></span>;})}</div>
+     <p class="moe-key"><span>Letters sent to each expert.</span> <span class="moe-key-over">Striped: over the limit, so dropped.</span></p>
+    </div>
+    <div class="moe-panel" ref={panel} tabIndex={-1}>
+     {failed?<><p role="status">The word list did not load.</p><button type="button" class="game-btn" onClick={load}>Try again</button></>:null}
+     {step==='predict'&&!failed&&<>
+      <p class="moe-ask">Each expert is a small network. A router, another small network, learns to send every letter to one of them. It sees that letter and the two before it, never how busy anyone is. After practice, who gets the work?</p>
+      <div class="game-choices moe-choices" role="group" aria-label="Who gets the work">
+       {([['even','All eight share it'],['few','A few take most'],['one','One takes nearly all']] as const).map(([id,label])=><button type="button" disabled={!data} onClick={()=>predict(id)}>{label}</button>)}
+      </div>
+     </>}
+     {training&&<><p class="moe-ask">{step==='alone'?'Practising on 29,895 letters. The job: guess the next letter.':`Practising again, with a push of ${strengths[dial]} to share.`}</p><p class="moe-note">Whoever gets a letter learns from it, so the router likes that expert more next time.</p></>}
+     {step==='alone-shown'&&live&&<>
+      <p class="moe-verdict"><strong>{called?'You called it.':splitOf(took)==='one'?'One took it.':'Not quite.'}</strong> {`Expert ${names[live.counts.indexOf(Math.max(...live.counts))]} gets ${whole(biggest(live))} of the letters. Each expert has room for only ${room} of these ${count.toLocaleString('en-US')}, so ${whole(live.dropped)} are dropped: they skip the expert and get a rough guess.`}</p>
+      <p>{`Letters guessed right: ${pct(live.right)}. With no limit, that lone expert would get ${pct(lone)}. That is the score to beat.`}</p>
+      <button type="button" class="game-btn is-primary" onClick={()=>go('tune')}>Push them to share</button>
+     </>}
+     {step==='tune'&&<>
+      {last?<p class="moe-verdict"><strong>{won?'Eight beat one.':last.pass.dropped>.03?'Too many dropped.':last.pass.right===lone?'A tie is not a win.':'Not enough.'}</strong> {`${pct(last.pass.right)} right, ${whole(last.pass.dropped)} dropped. The lone expert got ${pct(lone)}.`}{!won&&side!=='good'&&<> <span>{side==='weak'?`A push of ${last.strength} was too weak. Expert ${names[busiest]} still took ${whole(biggest(last.pass))} of the letters, and it has room for ${whole(1.25/EXPERTS)}.`:`A push of ${last.strength} was too strong. The fine mattered more to the router than the letters did, and expert ${names[busiest]} ended up with ${whole(biggest(last.pass))} of them.`}</span></>}</p>
+       :<p class="moe-ask">Training can also fine the router for uneven work. How big should the fine be? You need more than {pct(lone)} right, with no more than 3% dropped.</p>}
+      {!won&&!out&&<>
+       <label class="moe-dial" for="moe-push"><span>Push to share</span> <output for="moe-push">{strengths[dial]}</output></label>
+       <input id="moe-push" type="range" dir="ltr" min={0} max={strengths.length-1} step={1} value={dial} aria-valuetext={`Strength ${strengths[dial]}`} onInput={e=>{touch();setDial(+e.currentTarget.value);}}/>
+       <p class="moe-note">Each stop is about three times the last.</p>
+       <button type="button" class="game-btn is-primary" onClick={attempt}>Train again from scratch</button>
+      </>}
+      {tries.length>0&&<ol class="moe-tries">{tries.map(t=><li><span>{`Push ${t.strength}`}</span> <span>{`busiest ${whole(biggest(t.pass))}`}</span> <span>{`dropped ${whole(t.pass.dropped)}`}</span> <b>{`${pct(t.pass.right)} right`}</b></li>)}</ol>}
+      {won&&<button type="button" class="game-btn is-primary" onClick={()=>go('name')}>What did each one learn?</button>}
+      {!won&&out&&<button type="button" class="game-btn is-primary" onClick={finish}>See my result</button>}
+     </>}
+     {step==='name'&&data&&live&&<>
+      <p class="moe-ask">Nobody told an expert what to be good at. Pick one, read its letters, and name its job.</p>
+      <div class="moe-pick" role="group" aria-label="Expert">{Array.from({length:EXPERTS},(_,e)=><button type="button" class="game-btn" aria-pressed={focus===e} aria-label={`Expert ${names[e]}`} onClick={()=>{touch();setFocus(e);}}>{names[e]}</button>)}</div>
+      <ul class="moe-took" dir="ltr" lang="en" aria-label={`Letters expert ${names[focus]} took, each with the letters before it`}>{Array.from(live.took).flatMap((e,i)=>e===focus?[i]:[]).filter((_,k,list)=>k%Math.max(1,Math.floor(list.length/14))===0).slice(0,14).map(i=><li translate={false}>{[data.test.x[i*3]!,data.test.x[i*3+1]!].filter(Boolean).map(letter).join('')}<b translate={false}>{letter(data.test.x[i*3+2]!)}</b></li>)}</ul>
+      <div class="game-choices moe-choices" role="group" aria-label="Name for this expert">{['vowels','consonants','first','after-vowel','after-consonant'].map((id,i)=><button type="button" onClick={()=>name(id)}>{['Vowels','Consonants','First letters of words','Letters after a vowel','Letters after a consonant'][i]}</button>)}</div>
+     </>}
+     {step==='named'&&fits.length>0&&(()=>{const mine=fits.find(f=>f.id===named)!,best=fits[0]!;return <>
+      <p class="moe-verdict"><strong>{`Your name fits ${Math.round(mine.fit*100)} out of 100.`}</strong> {`Of the letters expert ${names[focus]} took, ${whole(mine.right)} match “${mine.name}”. Of all the letters that match, only ${whole(mine.found)} came here.`}</p>
+      <p>{best.id===named?best.fit>=.6?'That is a good name, and rare here. Nobody gave the expert that job.':'That is the best of the five, and it still leaks both ways.':`The best of the five was “${best.name}”, at ${Math.round(best.fit*100)}.`}</p>
+      <p>Real ones are often hard to name. Mixtral’s authors found no expert for topics such as biology, only hints of grammar. In another model, ST-MoE, a few experts did favour verbs or numbers.</p>
+      <button type="button" class="game-btn is-primary" onClick={finish}>See my result</button></>;})()}
+    </div>
    </div>
-   <div class="moe-queue" role="group" aria-label="Waiting tokens">
-    {Array.from({length:QUEUE},(_,i)=>{const token=sim.queue[i];return <span class={`moe-token${i===0&&token?' is-front':''}${token?` kind-${token.kind}`:' is-empty'}`}>{token?<><b dir="ltr" lang="en">{token.word}</b><small>{experts[token.kind]!.kind}</small></>:<small>{running?'…':''}</small>}</span>;})}
-   </div>
-   <p class="moe-flash" aria-live="polite">{flash||(running?(front?`Next: ${front.word}`:'Waiting for a token'):'Press start. Then tap an expert, or press 1, 2 or 3.')}</p>
-   <div class="moe-experts" role="group" aria-label="Experts">{experts.map((ex,i)=>{const busy=sim.slots[i]!;
-    return <button type="button" class={`moe-expert kind-${i}${hasRoom(sim,i)?'':' is-full'}`} disabled={!running} onClick={()=>send(i)} aria-label={`Expert ${ex.name}, ${ex.kind}, ${SLOTS-busy.length} of ${SLOTS} slots free`}>
-     <span class="moe-key" aria-hidden="true">{i+1}</span>
-     <strong>{`Expert ${ex.name}`}</strong><small>{ex.kind}</small>
-     <span class="moe-slots" aria-hidden="true">{Array.from({length:SLOTS},(_,k)=>{const until=[...busy].sort((a,b)=>a-b)[k];return <i style={until===undefined?undefined:`--left:${Math.max(0,(until-sim.t)/WORK)}`} class={until===undefined?'':'is-busy'}/>;})}</span>
-    </button>;})}</div>
   </>}
-  <p class="toy-note">A toy with invented timings; the “learned router” is a rule that acts like a trained, load-balanced one. In Switch, a dropped token skips the expert through a residual connection.</p>
+  <p class="toy-note">A real router and eight real experts, trained here in your browser on the letters of 5,006 English words. They guess letters, not language: far too small to compare with Switch.</p>
  </div>;
 }

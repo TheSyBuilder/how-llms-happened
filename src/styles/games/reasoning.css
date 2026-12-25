@@ -1,29 +1,98 @@
+/* Reasoning: a search tree that grows with every move, then what extra attempts buy. */
 .rs-game { display:grid; gap:14px; }
-.rs-game .goal-bar { margin-block-end:0; }
-.rs-intro { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
-.rs-board { display:grid; gap:12px; justify-items:center; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.rs-game > * { min-inline-size:0; }
+.chapter-page .rs-game .goal-bar { margin-block-end:0; }
+.rs-game p { margin:0; }
+.rs-search,.rs-vote,.rs-real-stage { display:grid; gap:14px; }
+.rs-search > *,.rs-vote > *,.rs-real-stage > * { min-inline-size:0; }
+.rs-board { display:grid; align-content:start; justify-items:center; gap:10px; }
 .rs-numbers { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; inline-size:100%; max-inline-size:420px; }
-.rs-numbers > span { display:grid; justify-items:center; padding:8px 4px; border:2px solid var(--line); border-radius:var(--radius); }
+.rs-numbers > span { display:grid; justify-items:center; padding:6px 4px; border:2px solid var(--line); border-radius:var(--radius); }
 .rs-numbers small { color:var(--muted); font-size:13px; }
-.rs-numbers b { font:700 clamp(30px, 8vw, 44px)/1.1 var(--display); font-variant-numeric:tabular-nums; }
+.rs-numbers b { font:700 clamp(28px, 7vw, 40px)/1.1 var(--display); font-variant-numeric:tabular-nums; }
 .rs-numbers .rs-now { background:var(--accent); color:var(--on-accent); border-color:var(--ink); }
 .rs-numbers .rs-now small { color:inherit; }
 .rs-moves { color:var(--muted); font-size:15px; }
-.rs-path { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; min-block-size:40px; margin:0; padding:0; list-style:none; }
-.rs-path li { display:grid; place-items:center; min-inline-size:48px; block-size:36px; padding-inline:8px; border:2px solid var(--ink); border-radius:var(--radius-pill); font:700 16px var(--display); }
-.rs-path li.is-empty { border-style:dashed; border-color:var(--line); }
 .rs-ops { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-.rs-ops .game-btn { min-inline-size:72px; font-size:20px; }
-.rs-message { min-block-size:1.5em; font-weight:600; text-align:center; }
-.rs-reveal { display:grid; gap:12px; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); box-shadow:var(--shadow-hard); animation:rs-in 200ms ease-out; }
-.rs-reveal > .game-btn { justify-self:start; }
-.rs-tree { margin:0; }
-.rs-tree svg { display:block; inline-size:100%; max-inline-size:560px; block-size:auto; margin-inline:auto; }
-.rs-tree text { fill:var(--on-accent); font:700 12px var(--display); }
-.rs-tree figcaption { margin-block-start:8px; color:var(--muted); font-size:14px; }
-.rs-edge { stroke:var(--line); stroke-width:1.5; }
+.rs-ops .game-btn { position:relative; flex-direction:column; gap:0; min-inline-size:68px; min-block-size:52px; padding-inline:12px; font-size:20px; }
+.rs-ops .game-btn small { font:500 12px/1.1 var(--body); color:var(--muted); }
+.rs-ops .rs-undo { font-size:16px; }
+.rs-message { min-block-size:1.5em; font-weight:600; text-align:center; font-size:16px; }
+.rs-give { min-block-size:44px; padding:4px 12px; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.rs-figure { margin:0; padding:10px 8px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.rs-tree { display:block; inline-size:100%; max-inline-size:560px; block-size:auto; margin-inline:auto; }
+.rs-figure figcaption { padding-inline:6px; color:var(--muted); font-size:14px; line-height:1.45; font-variant-numeric:tabular-nums; }
+.rs-ghost { fill:var(--muted); opacity:.7; }
+.rs-edge { fill:none; stroke:var(--muted); stroke-width:1.5; }
+.rs-edge.is-dead { stroke-dasharray:4 3; }
 .rs-edge.is-path { stroke:var(--ink); stroke-width:3; }
-.rs-node { fill:var(--muted); }
-.rs-node.is-path { fill:var(--accent); stroke:var(--ink); stroke-width:2; }
-@keyframes rs-in { from { opacity:0; transform:translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .rs-reveal { animation:none; } }
+.rs-cross { fill:none; stroke:var(--bad); stroke-width:2.2; stroke-linecap:round; }
+.rs-left { fill:var(--muted); }
+.rs-node { fill:var(--surface); stroke:var(--ink); stroke-width:2; }
+.rs-node.is-now,.rs-node.is-solved { fill:var(--accent); }
+.rs-tree text { fill:var(--ink); font:700 13px var(--display); }
+.rs-tree .is-now + text,.rs-tree .is-solved + text { fill:var(--on-accent); }
+.rs-after { display:grid; gap:12px; justify-items:start; font-size:16px; line-height:1.5; }
+.rs-after p { max-inline-size:66ch; }
+.rs-train { display:grid; justify-items:start; gap:14px; font-size:17px; line-height:1.45; }
+.rs-train > * { min-inline-size:0; }
+.rs-train > p { max-inline-size:66ch; }
+.rs-tries { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; inline-size:100%; max-inline-size:640px; }
+.rs-tries button { display:grid; justify-items:center; align-content:start; gap:2px; min-block-size:64px; padding:8px 4px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius); font:500 13px/1.25 var(--body); text-align:center; cursor:pointer; }
+.rs-tries button:disabled { cursor:default; }
+.rs-tries b { font:700 24px/1.1 var(--display); }
+.rs-tries button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }
+.rs-tries .is-wrong { border-style:dashed; border-color:var(--bad); }
+.rs-tries span { margin-block-start:4px; font-weight:600; }
+.rs-train .rs-after { inline-size:100%; }
+.rs-train .rs-bets { inline-size:100%; max-inline-size:640px; }
+.rs-shares { display:grid; gap:6px; inline-size:100%; max-inline-size:640px; font-size:15px; }
+.rs-shares > p { font-weight:600; font-variant-numeric:tabular-nums; }
+.rs-shares > div { display:grid; grid-template-columns:minmax(0, 11em) minmax(0, 1fr) 3em; align-items:center; gap:10px; }
+.rs-shares .is-bet > span:first-child { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.rs-shares b { font-family:var(--display); font-variant-numeric:tabular-nums; text-align:end; }
+.rs-question > .rs-exam { color:var(--ink); font-size:16px; }
+.rs-vote > p { max-inline-size:66ch; font-size:17px; line-height:1.45; }
+.rs-game .rs-bets { margin-block:0; }
+.rs-bets > button { font-size:16px; }
+@media (max-width:520px) { .rs-game .rs-bets { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; } .rs-bets > button { padding-inline:6px; font-size:15px; } }
+.rs-bets > button:disabled:not([aria-pressed="true"]) { opacity:.5; }
+.rs-buy { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font:600 16px/1.3 var(--display); }
+.rs-buy .game-btn { padding-inline:14px; }
+.rs-cost { color:var(--muted); font:500 15px/1.3 var(--body); font-variant-numeric:tabular-nums; }
+.rs-piles { display:grid; gap:12px; }
+.rs-question { display:flex; flex-direction:column; gap:6px; min-inline-size:0; padding:12px 14px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.rs-question h3 { font-size:18px; line-height:1.3; letter-spacing:-.02em; }
+.rs-question > p { color:var(--muted); font-size:14px; line-height:1.4; }
+.rs-question svg { display:block; margin-block-start:auto; inline-size:100%; max-inline-size:380px; block-size:auto; }
+.rs-question text,.rs-aime text { fill:var(--ink); font:500 14px var(--body); }
+.rs-question .rs-truth { font-weight:700; }
+.rs-question .rs-voted { font-size:13px; font-weight:700; }
+.rs-axis { stroke:var(--ink); stroke-width:2; }
+.rs-dot { fill:var(--surface); stroke:var(--ink); stroke-width:1.5; }
+.rs-dot.is-right { fill:var(--accent); }
+.rs-pickers { display:flex; flex-wrap:wrap; gap:6px 20px; margin:0; padding:0; list-style:none; font-size:15px; }
+.rs-pickers li { display:flex; gap:6px; }
+.rs-pickers b { color:var(--bad); }
+.rs-pickers [data-ok="true"] b { color:var(--good); }
+.rs-aime { margin:0; }
+.rs-aime > svg { display:block; inline-size:100%; max-inline-size:540px; block-size:auto; }
+.rs-aime text { fill:var(--muted); font-size:13px; }
+.rs-aime .rs-value { fill:var(--ink); font:700 16px var(--display); }
+.rs-grid { stroke:var(--line); }
+.rs-guess-line { fill:none; stroke:var(--muted); stroke-width:2; stroke-dasharray:5 4; }
+.rs-guess { fill:var(--surface); stroke:var(--ink); stroke-width:2; }
+.rs-real-line { fill:none; stroke:var(--ink); stroke-width:3; }
+.rs-real { fill:var(--accent); stroke:var(--ink); stroke-width:2; }
+.rs-aime figcaption { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; }
+.rs-aime figcaption span { display:inline-flex; align-items:center; gap:6px; }
+.rs-aime figcaption i { inline-size:12px; block-size:12px; border:2px solid var(--ink); }
+.rs-key-real { background:var(--accent); border-radius:50%; }
+.rs-bet { display:grid; align-content:start; gap:12px; font-size:16px; line-height:1.5; }
+.rs-bet > .game-btn { justify-self:start; }
+@media (min-width:640px) { .rs-piles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (min-width:760px) {
+ .rs-search { grid-template-columns:minmax(0, 1fr) minmax(0, 1.35fr); gap:16px 24px; align-items:start; }
+ .rs-after { grid-column:1 / -1; }
+ .rs-real-stage { grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:24px; align-items:start; }
+}

@@ -4,10 +4,12 @@ const captions:Record<string,string>={
 chinchilla:'Equal area, different allocations. A fixed training budget can buy a small model with more reading, or a large one with less.',
 'open-models':'A service gives you outputs. A weights release also gives you learned numbers to load and study on your own hardware.',
 'mixture-of-experts':'Three tokens take different routes through one sparse layer. Each token uses one expert here; all experts still exist.',
-'dpo':'The chosen and rejected answers meet in one comparison against a fixed reference. Training changes the model, not the reference.',
-'chain-of-thought':'An intermediate subtotal separates two operations. Each step gives you something concrete to inspect.',
-reasoning:'More answer-time effort can explore more candidates. A check distinguishes a promising path from a dead end.',
- 'tools-and-agents':'An action leaves the model, a tool returns an observation, and the next decision uses that observation.'};
+clip:'Every picture meets every caption in one table. Training pulls the matching cells together and pushes the rest apart.',
+'dpo':'Training pushes the chosen and rejected answers apart, measured from a frozen copy. Both can lose ground while the gap between them grows.',
+'chain-of-thought':'Without steps, both operations happen at once. With steps, the first result is written down and the second one starts from it.',
+features:'Five ideas go in, two numbers carry them, five come out. It works only if each idea has its own direction and few are on at once.',
+reasoning:'Seven attempts at one question. Voting takes the biggest pile. A scorer guesses which single attempt is right.',
+ 'tools-and-agents':'The model writes a thought, then an action. The tool returns an observation, and the next thought uses it.'};
 ---
 <figure class="idea-diagram tailored-diagram">
 <svg viewBox="0 0 480 300" role="img" aria-label={captions[kind]}>
@@ -34,34 +36,52 @@ reasoning:'More answer-time effort can explore more candidates. A check distingu
  {[70,240,410].map((x,i)=><g><rect x={x-56} y="215" width="112" height="58" class="diagram-outline"/><text x={x} y="251" text-anchor="middle">Expert {'ABC'[i]}</text></g>)}
 </>}
 {kind==='tools-and-agents' && <>
- <rect x="25" y="50" width="175" height="82" class="diagram-fill"/><text x="112" y="85" text-anchor="middle">Choose next</text><text x="112" y="112" text-anchor="middle">action</text>
- <rect x="300" y="50" width="155" height="82" class="diagram-outline"/><text x="377" y="99" text-anchor="middle">Tool</text>
- <path d="M205 90H290M282 82L290 90L282 98M377 140V220H112V140M104 148L112 140L120 148" class="diagram-route"/>
- <text x="248" y="65" text-anchor="middle">call</text>
- <rect x="175" y="194" width="170" height="52" class="diagram-outline"/><text x="260" y="227" text-anchor="middle">Observation: $4</text>
- <text x="240" y="286" text-anchor="middle">New evidence changes the next step.</text>
+ <rect x="15" y="40" width="205" height="82" class="diagram-fill"/><text x="117" y="68" text-anchor="middle">Thought</text><text x="117" y="98" text-anchor="middle" style="font-size:15px">I still need the price.</text>
+ <rect x="295" y="40" width="170" height="82" class="diagram-outline"/><text x="380" y="68" text-anchor="middle">Action</text><text x="380" y="98" text-anchor="middle" style="font-size:15px">Search[menu]</text>
+ <path d="M224 81H287M279 73L287 81L279 89M380 126V226H323M331 218L323 226L331 234M155 226H117V130M109 138L117 130L125 138" class="diagram-route"/>
+ <rect x="159" y="190" width="160" height="72" class="diagram-outline"/><text x="239" y="218" text-anchor="middle">Observation</text><text x="239" y="246" text-anchor="middle" style="font-size:15px">A set is ¥4,300.</text>
+</>}
+{kind==='clip' && <>
+ {[['solid','circle'],['striped','square'],['outlined','cross']].map((t,i)=>t.map((word,k)=><text x={205+i*110} y={20+k*21} text-anchor="middle">{word}</text>))}
+ <g style="stroke:var(--ink);stroke-width:2;fill:none"><circle cx="75" cy="85" r="26" style="fill:var(--ink)"/>
+ <path d="M50 146H100M50 156H100M50 166H100M50 176H100M50 186H100M50 196H100" style="stroke-width:5"/>
+ <path d="M66 230H84V246H100V264H84V280H66V264H50V246H66Z"/></g>
+ {[0,1,2].map(r=>[0,1,2].map(c=><g><rect x={155+c*110} y={55+r*85} width="100" height="60" class={r===c?'diagram-fill':'diagram-outline'}/><text x={205+c*110} y={92+r*85} text-anchor="middle" style={r===c?'fill:var(--on-accent)':undefined}>{r===c?'pull':'push'}</text></g>))}
 </>}
 {kind==='dpo' && <>
- <rect x="20" y="25" width="200" height="60" class="diagram-fill"/><text x="120" y="62" text-anchor="middle">Chosen answer</text>
- <rect x="260" y="25" width="200" height="60" class="diagram-outline"/><text x="360" y="62" text-anchor="middle">Rejected answer</text>
- <path d="M120 90V130H240M360 90V130H240V165" class="diagram-line"/>
- <text x="240" y="193" text-anchor="middle">How did the relative odds change?</text>
- <path d="M60 230H420" class="diagram-line"/><circle cx="240" cy="230" r="8" class="diagram-outline"/><circle cx="350" cy="230" r="12" class="diagram-fill"/>
- <text x="240" y="270" text-anchor="middle">Reference</text><text x="370" y="296" text-anchor="middle">Updated model</text>
+ <text x="20" y="28">How likely the model makes each answer</text>
+ <path d="M30 240H220M260 240H450" class="diagram-line"/>
+ <rect x="55" y="120" width="60" height="120" class="diagram-fill"/><rect x="135" y="110" width="60" height="130" class="diagram-outline"/>
+ <rect x="285" y="150" width="60" height="90" class="diagram-fill"/><rect x="365" y="222" width="60" height="18" class="diagram-outline"/>
+ <path d="M80 110H175M395 212V160M387 168L395 160L403 168M387 204L395 212L403 204" class="diagram-line"/>
+ <text x="125" y="98" text-anchor="middle">Small gap</text><text x="395" y="146" text-anchor="middle">Wide gap</text>
+ <text x="85" y="262" text-anchor="middle">Chosen</text><text x="165" y="262" text-anchor="middle">Rejected</text><text x="315" y="262" text-anchor="middle">Chosen</text><text x="395" y="262" text-anchor="middle">Rejected</text>
+ <text x="125" y="292" text-anchor="middle">Frozen copy</text><text x="355" y="292" text-anchor="middle">After training</text>
 </>}
 {kind==='chain-of-thought' && <>
  <text x="240" y="30" text-anchor="middle">3 notebooks · $4 each · $3 delivery</text>
- {[65,125,185].map(x=><g><rect x={x} y="63" width="40" height="55" class="diagram-fill"/><path d={`M${x+9} 63V118`} class="diagram-line"/></g>)}
- <text x="280" y="99">3 × $4 = $12</text>
- <path d="M240 130V172M232 164L240 172L248 164" class="diagram-line"/>
- <rect x="80" y="185" width="320" height="60" class="diagram-outline"/><text x="240" y="222" text-anchor="middle">$12 + $3 delivery = $15</text>
- <text x="240" y="280" text-anchor="middle">The subtotal is a place to check.</text>
+ <text x="20" y="80">Answer now</text>
+ <rect x="20" y="92" width="300" height="50" class="diagram-outline"/><text x="170" y="124" text-anchor="middle">3 × 4 + 3, all at once</text>
+ <path d="M326 117H360M352 109L360 117L352 125" class="diagram-line"/><text x="410" y="124" text-anchor="middle">$?</text>
+ <text x="20" y="180">Write the steps</text>
+ <rect x="20" y="192" width="140" height="50" class="diagram-fill"/><text x="90" y="224" text-anchor="middle">3 × 4 = 12</text>
+ <path d="M166 217H194M186 209L194 217L186 225" class="diagram-line"/>
+ <rect x="200" y="192" width="140" height="50" class="diagram-fill"/><text x="270" y="224" text-anchor="middle">12 + 3 = 15</text>
+ <path d="M346 217H374M366 209L374 217L366 225" class="diagram-line"/><text x="415" y="224" text-anchor="middle">$15</text>
+ <text x="240" y="284" text-anchor="middle">Each line feeds the next.</text>
+</>}
+{kind==='features' && <>
+ {[40,95,150,205,260].flatMap(y=>[105,195].map(m=><path d={`M85 ${y}L240 ${m}L395 ${y}`} class={y===95?'diagram-route':'diagram-line'} opacity={y===95?1:.35}/>))}
+ {[40,95,150,205,260].map((y,i)=><g><circle cx="70" cy={y} r="19" class={y===95?'diagram-fill':'diagram-outline'}/><text x="70" y={y+7} text-anchor="middle">{'BRCJS'[i]}</text><circle cx="410" cy={y} r="19" class={y===95?'diagram-fill':'diagram-outline'}/><text x="410" y={y+7} text-anchor="middle">{'BRCJS'[i]}</text></g>)}
+ {[105,195].map((y,i)=><g><circle cx="240" cy={y} r="27" class="diagram-outline"/><text x="240" y={y+7} text-anchor="middle">{i+1}</text></g>)}
+ <text x="240" y="50" text-anchor="middle">Two numbers</text>
 </>}
 {kind==='reasoning' && <>
- <path d="M240 50L115 125L60 225M115 125L195 225M240 50L365 125L300 225M365 125L425 225" class="diagram-line"/>
- <path d="M240 50L115 125L195 225" class="diagram-route"/>
- {[{x:240,y:40,t:'2'},{x:115,y:125,t:'5'},{x:365,y:125,t:'4'},{x:60,y:225,t:'8'},{x:195,y:225,t:'10 ✓'},{x:300,y:225,t:'7'},{x:425,y:225,t:'8'}].map(n=><g><rect x={n.x-28} y={n.y-22} width="56" height="44" class={n.t==='10 ✓'?'diagram-fill':'diagram-outline'}/><text x={n.x} y={n.y+7} text-anchor="middle">{n.t}</text></g>)}
- <text x="145" y="70">+3</text><text x="315" y="70">×2</text><text x="170" y="175">×2</text>
- <text x="240" y="286" text-anchor="middle">Target 10: check paths, not just guesses.</text>
+ <text x="20" y="28">One question, seven attempts</text>
+ {[{x:110,n:4,t:'146'},{x:240,n:2,t:'73 ✓'},{x:370,n:1,t:'30'}].map(c=><g>{Array.from({length:c.n},(_,i)=><circle cx={c.x} cy={168-i*32} r="13" class={c.t==='73 ✓'?'diagram-fill':'diagram-outline'}/>)}<text x={c.x} y="212" text-anchor="middle">{c.t}</text></g>)}
+ <path d="M50 188H430" class="diagram-line"/>
+ <text x="110" y="246" text-anchor="middle">Voting</text><text x="110" y="270" text-anchor="middle">picks this</text>
+ <text x="300" y="246" text-anchor="middle">A good scorer</text><text x="300" y="270" text-anchor="middle">finds the right one</text>
+ <path d="M282 226L256 218" class="diagram-line"/>
 </>}
 </svg><figcaption>{captions[kind]} These are teaching illustrations.</figcaption></figure>

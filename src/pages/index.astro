@@ -1,7 +1,8 @@
 ---
 import LineageLayout from "../layouts/LineageLayout.astro";
 import Gpt2Challenge from "../components/hero/Gpt2Challenge";
-import EraSpine from "../components/home/EraSpine.astro";
+import LineageMap from "../components/home/LineageMap.astro";
+import ShortVersion from "../components/home/ShortVersion.astro";
 import GameLibrary from "../components/home/GameLibrary.astro";
 import { chapterMeta } from "../lib/chapter-meta";
 import "../styles/game.css";
@@ -13,15 +14,19 @@ const first = chapterMeta[0]!;
     <div class="home-copy">
       <p class="home-kicker"><button type="button" class="home-capsule" data-curiosity="1913" aria-label="Open the 1913 time capsule" title="A little history is hiding here">{first.year}</button><span>– today</span><span aria-hidden="true">·</span><span>{`${chapterMeta.length} tiny games`}</span></p>
       <h1 id="home-title" class="home-title">How did counting letters turn into a machine you can <em>talk to</em>?</h1>
-      <p class="home-subtitle">From 1913 to today, one tiny game per idea. No ML needed. Every game is a real paper.</p>
+    </div>
+    <div class="home-lead">
+      <p class="home-subtitle">From 1913 to today, one tiny game per idea. You don’t need to know anything about AI. Every game is a real paper.</p>
+      <div class="home-actions">
+        <a class="game-btn is-primary" href={`/chapters/${first.slug}/#play`}>{`Start at ${first.year}`} <span class="home-arrow" aria-hidden="true">→</span></a>
+        <button type="button" class="game-btn" data-open-explorer>All games</button>
+      </div>
+      <a class="home-short" href="#short-version">Only have twenty minutes? Take the short version.</a>
     </div>
     <div class="home-game"><Gpt2Challenge client:load /></div>
-    <div class="home-actions">
-      <a class="game-btn is-primary" href={`/chapters/${first.slug}/#play`}>{`Start at ${first.year}`} <span class="home-arrow" aria-hidden="true">→</span></a>
-      <button type="button" class="game-btn" data-open-explorer>All games</button>
-    </div>
   </section>
-  <EraSpine />
+  <LineageMap />
+  <ShortVersion />
   <GameLibrary />
   <section class="home-why page-width" aria-labelledby="why-title">
     <h2 id="why-title">Why this exists</h2>

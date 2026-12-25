@@ -1,30 +1,47 @@
-/* "Place your bet": race three wirings from word 1 to the last word. Tokens only; logical properties. */
-.race-game { margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
-.race-budget { margin-block:0 14px; font:600 clamp(17px, 4.2vw, 20px)/1.4 var(--display); }
-.race-lanes { display:grid; gap:10px; }
-.race-lane { display:grid; gap:6px; padding:12px 14px; background:var(--paper); border:2px solid var(--line); border-radius:var(--radius, 12px); transition:border-color 160ms ease; }
-.race-lane.is-bet { border-color:var(--ink); }
-.race-lane.is-winner { border-color:var(--good); box-shadow:inset 0 0 0 2px var(--good); }
-.race-lane h3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; font:700 18px/1.25 var(--display); }
-.race-badge { padding:1px 10px; background:var(--accent); color:var(--on-accent, var(--ink)); border:2px solid var(--ink); border-radius:var(--radius-pill, 999px); font-size:12px; letter-spacing:.04em; text-transform:uppercase; }
-.race-plan, .race-time { margin:0; color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
-.race-time { color:var(--ink); }
-.race-track { display:block; block-size:14px; overflow:hidden; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius-pill, 999px); }
-.race-fill { display:block; block-size:100%; inline-size:calc(clamp(0, var(--value, 0), 1) * 100%); background:var(--accent); transition:inline-size 120ms linear; }
-.is-winner .race-fill { background:var(--good); }
-.race-bets { margin-block:16px 0; }
-.race-clock { margin-block:16px 0 0; }
-.race-feedback { min-block-size:1.5em; margin-block:12px 0; font-weight:600; }
-.race-actions { display:flex; flex-wrap:wrap; gap:10px; }
-@media (prefers-reduced-motion: reduce) { .race-fill, .race-lane { transition:none; } }
-
-/* Keep the choice in view while all three wiring diagrams stay available together. */
-@media (min-width:1000px) {
- .chapter-page[data-view=play] .race-game:has(> .race-lanes) { display:grid; }
- .chapter-page[data-view=play] .race-game > * { min-inline-size:0; }
- .chapter-page[data-view=play] .race-game > .goal-bar { grid-row:1; }
- .chapter-page[data-view=play] .race-budget { grid-row:2; }
- .chapter-page[data-view=play] .race-bets { grid-row:3; margin-block:0 16px; }
- .chapter-page[data-view=play] .race-lanes { grid-row:4; grid-template-columns:repeat(3, minmax(0, 1fr)); }
- .chapter-page[data-view=play] .race-lane { align-content:start; }
-}
+/* "Draw the wiring": sixteen words, layers of wires, then bets as the sentence stretches. Tokens only; logical properties. */
+.wire-game { margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
+.wire-say { min-block-size:2.7em; margin:0 0 6px; font:600 18px/1.35 var(--display); }
+.wire-say:focus { outline:none; }
+.wire-board { padding:8px 4px; background:var(--paper); border:2px solid var(--ink); border-radius:var(--radius, 12px); }
+.wire-row { display:grid; grid-template-columns:repeat(16, minmax(0, 1fr)); justify-items:center; }
+.wire-row i, .wire-key i { display:block; box-sizing:border-box; inline-size:12px; block-size:12px; background:var(--surface); border:2px solid var(--muted); border-radius:50%; }
+.wire-row i.is-lit, .wire-key i { inline-size:14px; block-size:14px; margin:-1px; background:var(--accent); border:3px solid var(--ink); }
+.wire-words { align-items:end; margin-block-end:6px; }
+.wire-words span { writing-mode:vertical-rl; transform:rotate(180deg); font:600 14px/1.1 var(--display); white-space:nowrap; }
+.wire-words .is-missing { color:var(--bad); text-decoration:line-through; text-decoration-thickness:2px; }
+.wire-layer { border-radius:8px; }
+.wire-layer.is-active { background:color-mix(in srgb, var(--accent) 16%, transparent); }
+.wire-layer.is-active .wire-band { cursor:pointer; }
+.wire-band { display:block; inline-size:100%; block-size:clamp(46px, 9vw, 64px); overflow:visible; }
+.wire-band.is-chain { block-size:44px; }
+.wire-band path { fill:none; stroke:var(--muted); stroke-width:1; opacity:.55; vector-effect:non-scaling-stroke; }
+.wire-band .is-pattern { stroke:var(--ink); stroke-width:2.5; opacity:1; }
+.wire-band .carries { stroke:var(--ink); stroke-width:3; opacity:1; }
+.wire-band .keeps { stroke:var(--ink); stroke-width:1.5; stroke-dasharray:2 4; opacity:1; }
+.wire-key { display:flex; align-items:center; gap:9px; margin:6px 0 0; color:var(--muted); font-size:14px; }
+.wire-key i { margin:0; flex:none; }
+.wire-tabs, .wire-actions { display:flex; flex-wrap:wrap; gap:8px; margin-block-start:12px; }
+.wire-tabs .game-btn { padding-inline:14px; font-size:15px; }
+.wire-tabs .wire-design { display:grid; gap:2px; flex:1 1 150px; border-radius:var(--radius, 12px); }
+.wire-design small { font:500 13px/1.3 var(--body); }
+.wire-distances { min-inline-size:0; margin:12px 0 0; padding:0; border:0; }
+.wire-distances legend { padding:0; margin-block-end:8px; font-size:15px; }
+.wire-distances > div { display:grid; grid-template-columns:repeat(5, minmax(44px, 1fr)); gap:6px; }
+.wire-distances button { min-block-size:44px; padding:0; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:10px; font:600 16px/1 var(--display); cursor:pointer; }
+.wire-distances button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); box-shadow:inset 0 -4px 0 var(--on-accent); }
+.wire-distances button:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
+.wire-hint { margin-block:10px 0; font-weight:600; }
+.wire-verdict, .wire-why { margin:0 0 8px; }
+.wire-verdict { font:600 18px/1.35 var(--display); }
+.wire-verdict:focus { outline:none; }
+.wire-bars { margin:14px 0 0; }
+.wire-bars figcaption { margin-block-end:8px; color:var(--muted); font-size:14px; }
+.wire-bars ul { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.wire-bars li { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:2px 12px; font-size:15px; }
+.wire-bars span { grid-column:1 / 3; font-weight:600; }
+.wire-bars i { box-sizing:border-box; inline-size:max(4px, calc(var(--v) * 100%)); block-size:20px; background:var(--accent); border:2px solid var(--ink); border-radius:4px; }
+.wire-bars li:first-child i { background:var(--muted); }
+.wire-bars b { font:700 17px/1 var(--display); font-variant-numeric:tabular-nums; }
+@media (min-width: 560px) { .wire-distances > div { grid-template-columns:repeat(15, minmax(0, 1fr)); gap:5px; } }
+@media (min-width: 560px) and (max-width: 860px) { .wire-distances > div { grid-template-columns:repeat(8, minmax(44px, 1fr)); } }
+.wire-actions .game-btn[aria-disabled=true] { opacity:.5; cursor:not-allowed; transform:none; box-shadow:none; }

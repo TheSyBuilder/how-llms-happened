@@ -1,0 +1,143 @@
+/*
+ Chapter page layout: the words beside the game on wide screens, after it on phones (docs/lineage-direction.md).
+ Text styles for the brief live in playground.css; this file places things and styles the lineage links.
+ Astro loads this sheet before lineage.css and playground.css, so an override needs one more class than the
+ rule it replaces. playground.css sets some Play margins with an #id inside :is(); those need the id too.
+*/
+.chapter-page .chapter-bar { padding-block:0; }
+/* A link to #play opens at the top of the page. The margin is larger than anything above the game, so the browser's
+   own scroll stops at 0, and going back or forward still restores the reader's place. */
+.chapter-page[data-view=play] #play { scroll-margin-block-start:1000px; }
+.chapter-page .page-width.chapter-bar > .back-link { margin-block:0; font-size:12px; }
+.chapter-page .page-width.chapter-bar > .chapter-nav { margin-block:0; }
+.chapter-page .chapter-words > .chapter-hero h1 { margin-block-start:0; }
+.chapter-words:not(.is-side),.chapter-play-line { display:none; }
+.chapter-page[data-view=play] :is(.chapter-words.is-below,.chapter-play-line) { display:block; }
+.chapter-words.is-side > .chapter-brief { display:none; }
+.chapter-play-line { margin-block-end:12px; font-size:15px; line-height:1.45; }
+.chapter-play-line .chapter-brief-how-to { font-size:inherit; }
+/* Some toys carry their own top margin; the goal bar starts at the same height in every chapter. */
+.chapter-page[data-view=play] #play astro-island > div { margin-block-start:0; }
+
+/*
+ Era colour. --era is set on the article and only goes behind --on-accent text, or in bands and edges. As text on
+ paper it is too light, so links and focus rings use a mix with --ink (at least 6:1 in both themes). The last era is
+ the site's own lime, which --deep and --ink-accent already match.
+*/
+.chapter-page:not([data-era=agents]) { --deep:color-mix(in srgb,var(--era) 40%,var(--ink)); --ink-accent:color-mix(in srgb,var(--era) 45%,var(--paper)); }
+.chapter-page .goal-label { background:var(--era); }
+.chapter-page .result-card { border-block-start:10px solid var(--era); }
+.chapter-page .chapter-hero h1 { position:relative; padding:12px 16px 14px; background:var(--era); color:var(--on-accent); border:2px solid var(--ink); }
+.chapter-hero h1::before,.chapter-hero h1::after { position:absolute; inset-inline:0; }
+/* One detail per era. Counting: the ruled lines and margin of a ledger. */
+.chapter-page[data-era=counting] .chapter-hero h1 { padding-block-end:30px; padding-inline-start:26px; }
+[data-era=counting] .chapter-hero h1::before { content:""; inset-block:0; inset-inline:12px auto; width:4px; border-inline:1px solid var(--on-accent); }
+[data-era=counting] .chapter-hero h1::after { content:""; bottom:18px; height:1px; background:var(--on-accent); box-shadow:0 6px var(--on-accent),0 12px var(--on-accent); }
+/* Memory: the dotted focus box of early desktop software. */
+[data-era=memory] .chapter-hero h1::after { content:""; inset:4px; border:2px dotted var(--on-accent); }
+/* Attention: a bracket that joins one end of the line to the other. */
+.chapter-page[data-era=attention] .chapter-hero h1 { padding-block-end:28px; }
+[data-era=attention] .chapter-hero h1::after { content:""; bottom:8px; inset-inline:16px; height:12px; border:2px solid var(--on-accent); border-block-start:0; border-end-start-radius:12px; border-end-end-radius:12px; }
+/* Scale: each rule heavier than the last. */
+.chapter-page[data-era=scale] .chapter-hero h1 { padding-block-end:28px; border-block-end-width:9px; }
+[data-era=scale] .chapter-hero h1::before { content:""; bottom:12px; height:1px; background:var(--on-accent); }
+[data-era=scale] .chapter-hero h1::after { content:""; bottom:4px; height:4px; background:var(--on-accent); }
+/* Chat: a speech bubble. */
+.chapter-page[data-era=chat] .chapter-hero h1 { border-radius:22px; border-end-start-radius:3px; }
+/* Agents: a waiting cursor. */
+[data-era=agents] .chapter-hero h1::after { content:""; position:static; display:inline-block; width:.5em; height:.8em; margin-inline-start:.2em; background:var(--on-accent); vertical-align:-.06em; }
+
+/* What this chapter inherited, and what later chapters did with it. A dashed line marks our own comparison. */
+.lineage-kind { font:600 14px/1.4 var(--body); letter-spacing:0; color:var(--muted); }
+.lineage-note { font-size:14px; line-height:1.45; color:var(--muted); }
+.chapter-parents { margin:6px 0 14px; display:grid; gap:12px; }
+.chapter-parents div { padding-inline-start:12px; border-inline-start:4px solid var(--era); font-size:15px; line-height:1.4; }
+.chapter-parents [data-kind=echo] { border-inline-start:2px dashed var(--muted); }
+.chapter-parents details > div { margin-block-end:12px; }
+.chapter-parents summary { width:fit-content; min-height:44px; padding-block:10px; color:var(--deep); font-size:15px; cursor:pointer; }
+.chapter-parents :is(p,ul) { margin:0; }
+.chapter-parents ul { list-style:none; padding:0; }
+.chapter-parents li { margin-block-start:6px; }
+.chapter-parents a { font-size:16px; font-weight:600; text-underline-offset:3px; text-decoration-color:var(--deep); text-decoration-thickness:2px; }
+
+/* The closing block: the open problem in large type, then who took it on. A finished game's result card already
+   shows the problem, so the block leaves it out until the card is gone. */
+.chapter-page:has(.result-leaves) .chapter-end > :is(#left-unsolved,.chapter-end-leaves) { display:none; }
+.chapter-page:has(.result-leaves) .chapter-end > .chapter-end-leaves + * { margin-block-start:0; }
+.chapter-page .story-width > .chapter-end { padding:clamp(24px,4vw,44px); background:var(--ink); color:var(--paper); box-shadow:none; border-block-start:14px solid var(--era); }
+.chapter-end :focus-visible { outline-color:var(--ink-accent); }
+.chapter-end .lineage-kind { margin:0; color:var(--ink-accent); font-size:15px; }
+.chapter-end .lineage-note { margin-block:10px 0; color:inherit; }
+.chapter-page .chapter-end > .chapter-end-leaves { margin-block:14px 0; max-width:24ch; font-size:clamp(30px,4.6vw,54px); line-height:1.12; letter-spacing:-.04em; text-wrap:balance; }
+.chapter-page .chapter-end > .chapter-end-today { margin-block:28px 0; font-size:clamp(20px,2.4vw,26px); color:var(--ink-accent); }
+.chapter-page .chapter-end > .chapter-children { display:block; margin-block-start:32px; }
+.chapter-children ul { list-style:none; margin:8px 0 0; padding:0; }
+.chapter-children li + li { border-block-start:1px solid var(--muted); }
+.chapter-children a { display:flex; align-items:baseline; gap:14px; min-height:44px; padding-block:10px; font:600 clamp(18px,2.2vw,24px)/1.25 var(--display); letter-spacing:-.02em; text-decoration:none; }
+.chapter-children a > bdi { color:var(--ink-accent); font-variant-numeric:tabular-nums; }
+.chapter-children a:hover > span:not(.dir-arrow) { text-decoration:underline; text-decoration-thickness:2px; }
+.chapter-children .dir-arrow { margin-inline-start:auto; }
+.chapter-page .chapter-end > .share-actions { margin-block-start:36px; gap:8px; }
+.chapter-page .chapter-end > .share-actions > * { padding-inline:14px; border-width:1px; border-color:var(--muted); background:none; color:inherit; font-size:13px; font-weight:500; }
+.chapter-page .chapter-end > .share-actions > :hover { transform:none; box-shadow:none; border-color:currentColor; }
+.chapter-page .chapter-end > .share-actions > .share-star { border-color:transparent; padding-inline:6px; }
+html[dir=rtl] .chapter-end > .chapter-end-leaves { line-height:1.5; letter-spacing:0; }
+
+@media(max-width:700px) {
+ .chapter-page[data-view=play] :is(.chapter-bar,.chapter-words > .chapter-hero) { padding-inline:16px; }
+ /* The way back and the tabs share one row, so the game's first control lands on the first screen. The arrow keeps
+    its name for screen readers. */
+ .chapter-page .chapter-bar { display:flex; align-items:stretch; border-block-end:1px solid var(--line); }
+ .chapter-page .chapter-bar > .chapter-nav { flex:1; min-inline-size:0; border:0; }
+ .chapter-page .chapter-bar > .back-link { flex:none; display:inline-flex; align-items:center; justify-content:center; inline-size:36px; min-block-size:44px; margin-inline-start:-8px; font-size:18px; }
+ .back-name { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ .chapter-page[data-view=play] .chapter-bar > .chapter-nav { margin-block-start:0; }
+ .chapter-page[data-view=play] .chapter-words > .chapter-hero h1 { margin-block:0 6px; padding-block-start:8px; }
+ .chapter-page[data-view=play]:is([data-era=memory],[data-era=chat],[data-era=agents]) .chapter-words > .chapter-hero h1 { padding-block-end:10px; }
+ .chapter-page[data-view=play] .chapter-words > .chapter-hero .chapter-hook { margin-block:0; line-height:1.4; }
+ .chapter-page[data-view=play] .story-width > #play { padding-block-start:6px; }
+ .chapter-page .chapter-play-line { margin-block-end:8px; line-height:1.4; }
+}
+@media(min-width:701px) and (max-width:1023.98px) {
+ /* The same start edge playground.css gives the game and the blocks after it. */
+ .chapter-page[data-view=play] .chapter-words.is-below { margin-inline:calc(min(50vw,425px) - min(50vw,500px) + var(--space) - 24px); }
+}
+
+@media(min-width:1024px) {
+ /* One row for the way back and the tabs, in every view, so they stay put when the view changes. */
+ .chapter-page .chapter-bar { display:flex; align-items:center; gap:24px; }
+ .chapter-page .chapter-bar > .chapter-nav { flex:1; }
+
+ .chapter-page[data-view=play] .chapter-layout {
+  display:grid; grid-template-columns:clamp(240px,24vw,320px) minmax(0,960px); gap:clamp(28px,3.4vw,52px); justify-content:center; align-items:start;
+  max-width:1440px; margin-inline:auto; padding:20px var(--space) 0;
+ }
+ .chapter-words.is-side { position:sticky; top:16px; }
+ .chapter-words.is-tall,.chapter-page:not([data-view=play]) .chapter-words { position:static; }
+ .chapter-page[data-view=play] .is-side > .chapter-brief { display:block; margin:8px 0 0; }
+ .chapter-page[data-view=play] :is(.chapter-words.is-below,.chapter-play-line) { display:none; }
+ .chapter-page[data-view=play] .is-side > .chapter-hero { padding:0; }
+ .chapter-page[data-view=play] .is-side > .chapter-hero h1 { margin-block-start:0; font-size:clamp(26px,2.4vw,34px); line-height:1.12; }
+ .chapter-page[data-view=play] .is-side > .chapter-hero .chapter-hook { margin:0; font-size:18px; line-height:1.4; }
+ .is-side.is-clamped .chapter-brief-copy { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin-block-end:0; }
+ .is-side .chapter-brief-more:not([hidden]) { display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; color:var(--deep); font:500 14px/1.4 var(--body); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+ .chapter-page[data-view=play] .chapter-layout > .story-width { width:100%; max-width:none; margin:0; padding:0; }
+ .chapter-page[data-view=play] .story-width > :is(#play,.why-it-works,.chapter-end) { margin-inline:0; }
+ .chapter-page[data-view=play] .story-width > #play { padding-block:0 8px; }
+ .chapter-page[data-view=play] .story-width > .why-it-works { max-width:none; }
+ .story-width > .why-it-works > p { max-width:65ch; }
+
+ /* Chat bubbles come apart when stretched. */
+ .chapter-page[data-view=play][data-chapter=chatgpt] #play astro-island > div { max-width:760px; }
+ .chapter-page[data-view=play][data-chapter=eliza] #play astro-island > div { max-width:820px; }
+
+ /* Story: the text keeps its column; pictures, the game and the closing block reach out to the title's edges. */
+ .chapter-page[data-view=story] :is(.story-section > .idea-diagram,.story-section > astro-island > div,.story-width > .chapter-end) {
+  --wide:calc(min(100vw,1100px) - 2 * var(--space)); width:var(--wide); margin-inline:calc((100% - var(--wide)) / 2);
+ }
+ .chapter-page[data-view=story] .story-section > .idea-diagram { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:32px; align-items:center; }
+ .chapter-page[data-view=story] .idea-diagram > figcaption { margin:0; font-size:14px; }
+}
+@media(min-width:1024px) and (max-width:1199px) {
+ .chapter-page .chin-readout b { font-size:17px; }
+}

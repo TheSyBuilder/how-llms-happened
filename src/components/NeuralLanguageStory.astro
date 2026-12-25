@@ -32,8 +32,8 @@ import '../styles/neural-language.css';
 <section class="story-section toy-section" id="play">
   <p class="eyebrow">03 / Play with it</p><h2>Teach a cat.<br/>Will dog change?</h2>
   <ChapterBrief slug="neural-language-model"/>
-  <p>Six lessons, one sentence each. Before a lesson runs, call which other words will change their guess. Dog never gets a lesson of its own, so watch what it borrows.</p>
-  <noscript><p>Enable JavaScript to play. Every word starts at an even chance of “sat”; a lesson moves the words that share features with the word being taught.</p></noscript>
+  <p>Four lessons, one sentence each. Before a lesson runs, call which other words will make a big jump. Dog never gets a lesson of its own, so watch what it borrows. Then comes a last round where the words themselves move, because nothing says yet that cat and dog are alike.</p>
+  <noscript><p>Enable JavaScript to play. Every word starts at an even chance of “sat”; a lesson moves the words with similar features a lot, and every other word a little, through one number they all share. In the last round, dog starts far from cat and drifts next to it when both appear before the same words.</p></noscript>
   <NeuralLanguageToy client:load/>
 </section>
 <section class="story-section" id="mattered">
@@ -55,7 +55,7 @@ import '../styles/neural-language.css';
     <p>Perplexity measures how much probability a model assigns to held-out text; lower is better on the same test. In Table 1’s Brown corpus comparison, the best listed count models score 312. The selected neural configuration scores 276 alone and 252 when mixed equally with an interpolated trigram, a count model using up to two previous words. Another neural configuration scores 268 alone; the paper’s lowest validation perplexity selects the mixture with test score 252.</p>
     <p>On AP News, Table 2 reports 109 for the neural/trigram mixture and 117 for the best listed count baseline. These results concern next-word prediction, rather than conversation or factual reliability.</p>
     <h3>What remained difficult</h3>
-    <p>The evaluated model keeps a fixed context window and one input vector per word, even when a word has several meanings. Computing scores across the full vocabulary is expensive. The game removes the hidden layer, uses one context word and two outputs, and keeps five hand-placed vectors fixed so that only the shared predictor learns. Its numbers are not the paper’s measurements.</p>
+    <p>The evaluated model keeps a fixed context window and one input vector per word, even when a word has several meanings. Computing scores across the full vocabulary is expensive. </p><h3>What the game changes</h3><p>The game removes the hidden layer and uses one context word. In the four lessons, five hand-placed vectors stay fixed and only the shared predictor learns: three weights and the bias b, with two outputs. The bias is why an unrelated word still shifts a little. We named the three features so you can read them. A trained network’s numbers have no names.</p><p>The last round trains two-number vectors for cat, dog and car together with W and b, using softmax over four next words, 120 gradient steps and weight decay on C and W but not on b, as in the paper. We chose the starting positions, the rate of 0.2 and the decay of 0.1. When dog is given “sat” and “slept”, its distance from cat falls from 1.90 to 0.15. Its numbers are not the paper’s measurements.</p>
   </div>
 </details>
 <details class="chapter-disclosure" id="sources">

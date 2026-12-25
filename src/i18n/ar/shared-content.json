@@ -1,14 +1,16 @@
 {
   "static": true,
-  "rich": {},
+  "rich": {
+    "Sources <span>Papers and further reading</span>": "المصادر <span>الأوراق وقراءات إضافية</span>"
+  },
   "text": {
     "OpenAI’s o1 thought before it answered. Can more thinking time make an answer better?": "يفكّر نموذج o1 من OpenAI قبل الإجابة. فهل تتحسّن الإجابة بطول وقت التفكير؟",
     "The idea is older than Switch: Jacobs, Jordan, Nowlan and Hinton trained a gate to pick among expert networks in 1991, and Shazeer and colleagues put thousands of sparsely gated experts into a language model in 2017. Recent open models such as Mixtral (2024) still use it, sending each token to two of eight experts.": "هذه الطريقة أقدم من Switch. ففي 1991 درّب Jacobs وJordan وNowlan وHinton بوابة تختار من شبكات الخبراء. وفي 2017 أدخل Shazeer وزملاؤه آلاف الخبراء في نموذج لغوي لا تنشّط بواباته إلا قليلًا منهم في كل مرة. وما زالت نماذج مفتوحة حديثة تأخذ بهذه الطريقة، مثل Mixtral عام 2024 الذي يوجّه كل توكن إلى خبيرين من ثمانية.",
-    "The useful question became “How much training will this model get?” Smaller, well-trained models are also cheaper to run. Next, a model learns to call tools partway through an answer.": "وصار الأجدى أن نسأل: «كم سيكون نصيب هذا النموذج من التدريب؟». ويقلّ كذلك ثمن تشغيل النموذج الأصغر إذا أحسنّا تدريبه. وفي الفصل التالي يتعلّم النموذج استدعاء الأدوات في أثناء الإجابة.",
-    "A downloadable model makes experimentation less dependent on an API. Memory remains a practical constraint. Next, GPT-4 shows a model reading pictures as well as text.": "يخفّ اعتماد التجارب على API إذا أُتيح النموذج للتنزيل، وتظل الذاكرة قيدًا عمليًا. وفي الفصل التالي نرى GPT-4 يقرأ الصور والنصوص معًا.",
     "Sparse activation separates total capacity from work per token. It still has storage and communication costs. Next, people teach a model which answers they prefer.": "يفصل التنشيط المتناثر بين سعة النموذج الكلية ومقدار الحوسبة لكل توكن، ولا يسقط تكلفة التخزين ونقل البيانات. وفي الفصل التالي يعلّم الناس النموذج أي الأجوبة يفضّلون.",
     "This gives a language interface a way to gather information and act on it. Toolformer explored training models to insert useful API calls. Next, a language model reaches the public as a conversation.": "وهكذا يتيسّر بالواجهة اللغوية جمع المعلومات والعمل بمقتضاها. وبحث Toolformer تدريب النماذج على إدراج استدعاءات API نافعة. وفي الفصل التالي يُتاح النموذج اللغوي للجمهور في صورة محادثة.",
     "DPO simplifies the training procedure by removing the separately fitted reward model and the reinforcement-learning sampling loop during this training stage. The next chapter trains a model to spend more computation before it answers.": "يسّر DPO التدريب في هذه المرحلة فاستغنى عن تدريب نموذج مكافأة مستقل وعن حلقة أخذ العينات في التعلّم المعزّز. وفي الفصل التالي يتدرّب النموذج على إجراء حسابات أكثر قبل الإجابة.",
-    "Intermediate text creates space to break a problem into parts. It can also contain mistakes. The next chapter returns to training budgets: how large a model should be for the text it reads.": "بكتابة خطوات الحل يتيسّر تقسيم المسألة، وقد تخطئ هذه الخطوات. وفي الفصل التالي نعود إلى ميزانية التدريب: ما حجم النموذج الملائم لكمية النص التي يقرأها؟"
+    "Inside the game": "داخل اللعبة",
+    "What the game computes": "ما الذي تحسبه اللعبة؟",
+    "Also in this chapter: the related works listed above.": "وفي هذا الفصل أيضًا الأبحاث ذات الصلة المذكورة أعلاه."
   }
 }

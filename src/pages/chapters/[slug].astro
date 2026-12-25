@@ -6,6 +6,7 @@ import RnnLanguageStory from "../../components/RnnLanguageStory.astro";
 import NeuralLanguageStory from "../../components/NeuralLanguageStory.astro";
 import EarlyStory from "../../components/early/EarlyStory.astro";
 import {earlyStories} from "../../lib/early-stories";
+import ChapterBrief from "../../components/ChapterBrief.astro";
 import ChapterEnd from "../../components/ChapterEnd.astro";
 import LaterStory from "../../components/LaterStory.astro";
 import { laterStories } from "../../lib/later-stories";
@@ -25,6 +26,8 @@ import NowStory from "../../components/NowStory.astro";
 import ElizaStory from "../../components/eliza/ElizaStory.astro";
 import TokensStory from "../../components/tokens/TokensStory.astro";
 import { chapters, chapterPaper, chapterHref } from "../../lib/chapters";
+import { metaFor } from "../../lib/chapter-meta";
+import "../../styles/chapter.css";
 export function getStaticPaths() { return chapters.map(chapter => ({ params: { slug: chapter.slug }, props: { chapter } })); }
 const { chapter } = Astro.props;
 const paper = chapterPaper(chapter.anchor)!;
@@ -33,16 +36,22 @@ const index=playable.findIndex(c=>c.slug===chapter.slug);
 // Reading order comes from `chapters`; the dock stops at both ends instead of wrapping.
 const previous=index>0?playable[index-1]:undefined;
 const next=playable[index+1];
+const live=chapter.status==='live';
+const era=metaFor(chapter.slug)!.era;
 ---
 <LineageLayout title={`${chapter.title} — LLM Lineage`} description={chapter.hook} image={`/og/${chapter.slug}.png`}>
-  <article class:list={["chapter-page", { "is-coming": chapter.status !== "live" }]} data-view={chapter.status === "live" ? "play" : undefined}>
-    <header class="chapter-hero page-width"><a class="back-link" href={`/#${chapter.slug}`}><span class="dir-arrow" aria-hidden="true">←</span> The timeline</a>{chapter.status !== "live" && <p class="eyebrow">{chapter.year} / Coming soon</p>}<h1>{chapter.title}</h1><p class="chapter-hook">{chapter.hook}</p>{chapter.status !== "live" && <a class="paper-credit" href={paper.url}>{paper.title} ↗</a>}{chapter.status === "live" && <nav class="chapter-nav" aria-label="In this chapter"><a href="#play" data-chapter-view="play">Play</a><a href="#problem" data-chapter-view="story">Story</a><a href="#deeper" data-chapter-view="reference">Math &amp; sources</a><a class="nav-paper" href={paper.url} target="_blank" rel="noopener noreferrer" aria-label={`Original paper: ${paper.title}`}>Paper ↗</a></nav>}</header>
-    <div class="story-width">{chapter.slug === "eliza" ? <ElizaStory /> : chapter.slug === "tokens" ? <TokensStory /> : chapter.slug === "transformer" ? <TransformerStory /> : chapter.slug === "pretraining" ? <PretrainingStory /> : chapter.slug === "bert" ? <BertStory /> : chapter.slug === "gpt-2" ? <Gpt2Story /> : chapter.slug === "scaling-laws" ? <ScalingStory /> : chapter.slug === "gpt-3" ? <Gpt3Story /> : chapter.slug === "retrieval" ? <RetrievalStory /> : chapter.slug === "human-feedback" ? <HumanFeedbackStory /> : chapter.slug === "chatgpt" ? <ChatgptStory /> : chapter.slug === "gpt-4" ? <Gpt4Story /> : chapter.slug === "now" ? <NowStory /> : chapter.slug === "drop-recurrence" ? <RecurrenceStory /> : chapter.slug === "neural-language-model" ? <NeuralLanguageStory /> : chapter.slug === "rnn-language-model" ? <RnnLanguageStory /> : sequenceStories[chapter.slug] ? <SequenceStory slug={chapter.slug} /> : earlyStories[chapter.slug] ? <EarlyStory slug={chapter.slug} /> : laterStories[chapter.slug] ? <LaterStory chapter={chapter} /> : <section class="coming-soon"><p class="eyebrow">This part of the story is on its way</p><h2>A question worth playing with.</h2><p>This chapter will explore: {chapter.toy.charAt(0).toLowerCase() + chapter.toy.slice(1)}</p><p>While it takes shape, try the attention playground in the first live chapter.</p><a class="primary-link" href={chapterHref("transformer")}>Play with the Transformer ↗</a>{chapter.related.length > 0 && <details class="chapter-disclosure"><summary>Also in this chapter</summary><ul class="source-list">{chapter.related.map(id => { const work = chapterPaper(id)!; return <li><a href={work.url}>{work.title} ↗</a></li>; })}</ul></details>}</section>}{chapter.status === "live" && <WhyItWorks slug={chapter.slug} />}{chapter.status === "live" && <ChapterEnd slug={chapter.slug} title={chapter.title} hook={chapter.hook} />}</div>
+  <article class:list={["chapter-page", { "is-coming": !live }]} data-view={live ? "play" : undefined} data-chapter={chapter.slug} data-era={era} style={`--era:var(--era-${era})`}>
+    <div class="chapter-bar page-width"><a class="back-link" href={`/#${chapter.slug}`}><span class="dir-arrow" aria-hidden="true">←</span> <span class="back-name">The timeline</span></a>{live && <nav class="chapter-nav" aria-label="In this chapter"><a href="#play" data-chapter-view="play">Play</a><a href="#problem" data-chapter-view="story">Story</a><a href="#deeper" data-chapter-view="reference">Math &amp; sources</a><a class="nav-paper" href={paper.url} target="_blank" rel="noopener noreferrer" aria-label={`Original paper: ${paper.title}`}>Paper ↗</a></nav>}</div>
+    <div class="chapter-layout">
+    <ChapterBrief slug={chapter.slug} place="side"><header class="chapter-hero page-width">{!live && <p class="eyebrow">{chapter.year} / Coming soon</p>}<h1>{chapter.title}</h1><p class="chapter-hook">{chapter.hook}</p>{!live && <a class="paper-credit" href={paper.url}>{paper.title} ↗</a>}</header></ChapterBrief>
+    <div class="story-width">{chapter.slug === "eliza" ? <ElizaStory /> : chapter.slug === "tokens" ? <TokensStory /> : chapter.slug === "transformer" ? <TransformerStory /> : chapter.slug === "pretraining" ? <PretrainingStory /> : chapter.slug === "bert" ? <BertStory /> : chapter.slug === "gpt-2" ? <Gpt2Story /> : chapter.slug === "scaling-laws" ? <ScalingStory /> : chapter.slug === "gpt-3" ? <Gpt3Story /> : chapter.slug === "retrieval" ? <RetrievalStory /> : chapter.slug === "human-feedback" ? <HumanFeedbackStory /> : chapter.slug === "chatgpt" ? <ChatgptStory /> : chapter.slug === "gpt-4" ? <Gpt4Story /> : chapter.slug === "now" ? <NowStory /> : chapter.slug === "drop-recurrence" ? <RecurrenceStory /> : chapter.slug === "neural-language-model" ? <NeuralLanguageStory /> : chapter.slug === "rnn-language-model" ? <RnnLanguageStory /> : sequenceStories[chapter.slug] ? <SequenceStory slug={chapter.slug} /> : earlyStories[chapter.slug] ? <EarlyStory slug={chapter.slug} /> : laterStories[chapter.slug] ? <LaterStory chapter={chapter} /> : <section class="coming-soon"><p class="eyebrow">This part of the story is on its way</p><h2>A question worth playing with.</h2><p>This chapter will explore: {chapter.toy.charAt(0).toLowerCase() + chapter.toy.slice(1)}</p><p>While it takes shape, try the attention playground in the first live chapter.</p><a class="primary-link" href={chapterHref("transformer")}>Play with the Transformer ↗</a>{chapter.related.length > 0 && <details class="chapter-disclosure"><summary>Also in this chapter</summary><ul class="source-list">{chapter.related.map(id => { const work = chapterPaper(id)!; return <li><a href={work.url}>{work.title} ↗</a></li>; })}</ul></details>}</section>}{live && <ChapterBrief slug={chapter.slug} place="below" />}{live && <WhyItWorks slug={chapter.slug} />}{live && <ChapterEnd slug={chapter.slug} title={chapter.title} hook={chapter.hook} />}</div>
+    </div>
     {chapter.status === 'live' && <nav class="game-dock" aria-label="Switch experiments">{previous ? <a class="dock-previous" href={`/chapters/${previous.slug}/#play`} aria-label={`Previous experiment: ${previous.title}`}><span class="dir-arrow" aria-hidden="true">←</span><span class="dock-full">{previous.year} · <span>{previous.title}</span></span><span class="dock-short" aria-hidden="true">{previous.year}</span></a> : <span class="dock-spacer" aria-hidden="true"></span>}<button data-open-explorer><span>{String(index+1).padStart(2,'0')} / {playable.length}</span> Switch experiment <b aria-hidden="true">⌄</b></button>{next ? <a class="dock-next" href={`/chapters/${next.slug}/#play`} aria-label={`Next experiment: ${next.title}`}><span class="dock-full"><span class="dock-next-label">Next</span>{next.year} · <span>{next.title}</span></span><span class="dock-short" aria-hidden="true">{next.year}</span><span class="dir-arrow" aria-hidden="true">→</span></a> : <a class="dock-next" href="/" aria-label="Back to the start"><span class="dock-full">Back to the start</span><span class="dock-short" aria-hidden="true">↺</span></a>}</nav>}
   </article>
 </LineageLayout>
 
 <script>
+import {t} from "../../i18n/core";
 const article=document.querySelector<HTMLElement>('.chapter-page')!;
 const hashTarget=()=>{try{return location.hash?document.getElementById(decodeURIComponent(location.hash.slice(1))):null;}catch{return null;}};
 // No hash and #play open the game; #deeper, #sources or an id inside them open the reference;
@@ -67,4 +76,25 @@ function syncChapterView(){
 // The target was hidden when the browser tried to scroll to it, so scroll once the story is shown.
 if(article.dataset.view&&syncChapterView()==='story')requestAnimationFrame(()=>hashTarget()?.scrollIntoView());
 window.addEventListener('hashchange',()=>{if(!article.dataset.view)return;const before=article.dataset.view;const view=syncChapterView();if(view===before)return;requestAnimationFrame(()=>{const target=view==='story'||(view==='reference'&&location.hash!=='#deeper')?hashTarget():null;if(target)target.scrollIntoView();else window.scrollTo({top:0,behavior:'instant'});});});
+// The side column sticks while a tall game scrolls. When it is taller than the window the brief is cut short behind
+// "Read more"; a column that is still too tall scrolls with the page instead.
+const words=article.querySelector<HTMLElement>('.chapter-words.is-side'),more=words?.querySelector<HTMLButtonElement>('.chapter-brief-more');
+if(words&&more){
+ const rest=words.querySelector<HTMLDetailsElement>('.chapter-parents > details');
+ let open=false;
+ const fit=()=>{
+  const room=window.innerHeight-32;
+  words.classList.remove('is-clamped');
+  // Measured without the button, which must stay in place to keep the focus, and without the opened list of
+  // parents, so opening that list never cuts the brief.
+  const opened=rest?.open?rest.offsetHeight-rest.querySelector('summary')!.offsetHeight:0;
+  const long=words.offsetHeight-opened-more.offsetHeight>room;
+  more.hidden=!long;words.classList.toggle('is-clamped',long&&!open);
+  words.classList.toggle('is-tall',words.offsetHeight>room);
+ };
+ more.addEventListener('click',()=>{open=!open;more.setAttribute('aria-expanded',String(open));more.textContent=t(open?'Read less':'Read more');fit();});
+ fit();
+ new ResizeObserver(()=>requestAnimationFrame(fit)).observe(words);
+ window.addEventListener('resize',fit);
+}
 </script>

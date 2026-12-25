@@ -9,13 +9,23 @@
 .bt-game .game-choices { margin-block: 14px 8px; }
 .bt-hint { margin: 0; color: var(--muted); font-size: 14px; }
 .bt-summary { display: grid; gap: 12px; margin-block-start: 10px; animation: bt-in 220ms ease-out; }
-.bt-verdict { margin: 0; }
-.bt-readers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin: 0; }
-.bt-readers > div { padding: 10px 12px; border: 2px solid var(--line); border-radius: var(--radius, 12px); }
-.bt-readers > div:last-child { border-color: var(--ink); }
-.bt-readers dt { font-size: 13px; color: var(--muted); }
-.bt-readers dd { margin: 4px 0 0; font: 600 18px/1.3 var(--display); }
-.bt-readers dd.bt-reader-note { font: 400 14px/1.4 var(--body); color: var(--muted); }
+.bt-verdict p { margin: 0; }
+.bt-readers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.bt-readers > section { padding: 10px 12px; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); }
+.bt-readers > section:last-child { border-color: var(--ink); }
+.bt-readers h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--display); }
+.bt-readers ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.bt-readers li { display: grid; grid-template-columns: 5.2em 1fr; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.bt-readers li.is-sure { font-weight: 700; }
+.bt-odds { display: flex; align-items: center; gap: 8px; }
+.game-choices .bt-odds { margin-block-start: 6px; }
+.bt-odds small { min-inline-size: 2.6em; font: 600 14px/1 var(--body); font-variant-numeric: tabular-nums; text-align: end; }
+.bt-track { flex: 1; block-size: 10px; overflow: hidden; background: var(--paper); border: 1.5px solid currentColor; border-radius: var(--radius-pill); }
+.bt-track > span { display: block; block-size: 100%; background: currentColor; transition: inline-size 300ms ease; }
+.bt-why { margin: 0; max-inline-size: 62ch; }
+.bt-game .game-choices > button:disabled { opacity: 1; }
 .bt-summary > .game-btn { justify-self: start; }
 @keyframes bt-in { from { opacity: 0; transform: translateY(3px); } }
-@media (prefers-reduced-motion: reduce) { .bt-chunk, .bt-summary { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bt-chunk, .bt-summary { animation: none; } .bt-track > span { transition: none; } }
+@media (max-width: 480px) { .bt-game .game-choices { grid-template-columns: 1fr 1fr; gap: 8px; } }
+.bert-toy.bt-game .bt-sentence { max-inline-size: none; color: var(--ink); background: var(--surface); font-size: clamp(19px, 4.6vw, 26px); }

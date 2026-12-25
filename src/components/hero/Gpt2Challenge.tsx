@@ -2,15 +2,17 @@ import '../../i18n/preact';
 import '../../styles/gpt2-challenge.css';
 import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks';
 import {t} from '../../i18n/core';
+import {chapterMeta} from '../../lib/chapter-meta';
 import {markPlayed} from '../../lib/progress';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
+import {keepNames} from '../game/bidi';
 import {isGameActive,ownsGameKey,useGameActive} from '../game/useGameActive';
 import data from '../../data/gpt2-challenge.json';
 
 export type Item={id:string;prefix:string;options:string[];answer:number;probs:number[];top1:string};
 export const items:Item[]=data.items;
-// The hero links to the gpt-2 chapter but keeps its own progress, so it never completes Prompt golf.
+// The hero links to the gpt-2 chapter but keeps its own progress, so it never completes that chapter's game.
 export const ROUNDS=10,SECONDS=15,SLUG='gpt-2',PROGRESS_SLUG='gpt-2-home';
 // The first round of a page view is fixed so the server render and hydration agree; the other nine are drawn on mount.
 export const OPENING=Math.max(0,items.findIndex(item=>item.id==='canberra'));
@@ -38,6 +40,7 @@ export function outcome(you:number,gpt:number,max=ROUNDS):GameResult{
   score:{value:you,max,label:t('Your score')},
   shareText:t(`I scored ${you}/${max} vs GPT-2's ${gpt}/${max} on "Are you smarter than GPT-2?"`)};
 }
+const first=chapterMeta[0]!;
 const percent=(p:number)=>p<.01?'<1%':p>.99?'>99%':`${Math.round(p*100)}%`;
 const editable=(target:EventTarget|null)=>target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 // Layouts that type another script (Arabic ٢) report the physical digit in e.code. Latin layouts keep e.key.
@@ -48,8 +51,10 @@ export default function Gpt2Challenge(){
  const [picks,setPicks]=useState<number[]>([]);
  const [revealed,setRevealed]=useState(false);
  const [timed,setTimed]=useState(true);
+ // The first word has no clock: nobody has agreed to play yet when the page loads. Answering it starts the game.
+ const [started,setStarted]=useState(false);
  const [left,setLeft]=useState(SECONDS*1000);
- const [inView,setInView]=useState(false);
+ const [inView,setInView]=useState(true);
  const root=useRef<HTMLElement>(null),played=useRef(false),focusNext=useRef<'next'|'choice'|null>(null);
  const rounds=order.map(i=>items[i]!),round=picks.length-(revealed?1:0),item=rounds[round],done=round>=ROUNDS;
  const {you,gpt}=score(rounds,picks),active=useGameActive(root);
@@ -64,6 +69,7 @@ export default function Gpt2Challenge(){
 
  const choose=(pick:number)=>{
   if(revealed||done)return;
+  setStarted(true);
   if(pick>=0&&!played.current){played.current=true;markPlayed(PROGRESS_SLUG);}
   focusNext.current=root.current?.contains(document.activeElement)?'next':null;
   setPicks([...picks,pick]);setRevealed(true);
@@ -77,7 +83,7 @@ export default function Gpt2Challenge(){
 
  // The clock only runs while the game is on screen and active, and resumes from the time left.
  useEffect(()=>{
-  if(!timed||revealed||done||!inView||!active)return;
+  if(!timed||!started||revealed||done||!inView||!active)return;
   let last=performance.now();
   const id=setInterval(()=>{
    const now=performance.now(),step=document.hidden?0:now-last;last=now;
@@ -85,10 +91,11 @@ export default function Gpt2Challenge(){
   },100);
   // Charge the part of a tick played before a pause, so pausing never adds time.
   return ()=>{clearInterval(id);if(!isGameActive(root.current))setLeft(value=>Math.max(0,value-(performance.now()-last)));};
- },[timed,revealed,done,inView,active,round]);
+ },[timed,started,revealed,done,inView,active,round]);
  useEffect(()=>{if(timed&&left<=0&&!revealed&&!done)choose(-1);},[left]);
 
- useEffect(()=>{
+ // A layout effect, so the keys work as soon as the buttons do and always answer the round on screen.
+ useLayoutEffect(()=>{
   const onKey=(event:KeyboardEvent)=>{
    if(!inView||done||event.altKey||event.ctrlKey||event.metaKey||editable(event.target)||!ownsGameKey(root.current,event))return;
    const number=Number(digitKey(event));
@@ -108,13 +115,16 @@ export default function Gpt2Challenge(){
  const pick=revealed?picks[round]!:undefined,model=item?gpt2Pick(item.probs):0;
  const ratio=left/(SECONDS*1000),seconds=Math.ceil(left/1000);
  return <section class="g2c" ref={root} aria-labelledby="g2c-title">
-  <h2 id="g2c-title" class="g2c-title">Are you smarter than GPT-2?</h2>
+  <h2 id="g2c-title" class="g2c-title">{keepNames('Are you smarter than GPT-2?')}</h2>
+  <p class="g2c-about">{keepNames('GPT-2 is a 2019 ancestor of ChatGPT. It writes by guessing the next word, over and over.')}</p>
   <GoalBar goal="Pick the real next word. Beat GPT-2." status={status}/>
-  {done?<ResultCard result={outcome(you,gpt)} onReplay={replay}/>:item&&<div class="g2c-board">
+  {/* This game sits outside its chapter, so the way on is the start of the story, not the chapter after GPT-2. */}
+  {done?<ResultCard result={outcome(you,gpt)} onReplay={replay} next={{href:`/chapters/${first.slug}/#play`,label:`Start the story: ${first.year} · ${first.title}`}}/>:item&&<div class="g2c-board">
    <div class="g2c-head">
-    <p class="g2c-score" aria-live="polite" aria-atomic="true">{`You ${you} · GPT-2 ${gpt}`}</p>
+    <p class="g2c-score" aria-live="polite" aria-atomic="true">{keepNames(`You ${you} · GPT-2 ${gpt}`)}</p>
     <div class="g2c-clock">
-     {timed&&<span class={`g2c-ring${revealed?' is-paused':seconds<=5?' is-low':''}`} role="timer" aria-label={`${seconds} seconds left`}>
+     {timed&&!started&&<span class="g2c-hint">The clock starts after your first answer.</span>}
+     {timed&&started&&<span class={`g2c-ring${revealed?' is-paused':seconds<=5?' is-low':''}`} role="timer" aria-label={seconds===1?'1 second left':`${seconds} seconds left`}>
       <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="g2c-ring-track" cx="22" cy="22" r="19"/><circle class="g2c-ring-fill" cx="22" cy="22" r="19" pathLength="100" style={`stroke-dashoffset:${(1-ratio)*100}`}/></svg>
       <b aria-hidden="true">{revealed?'':seconds}</b>
      </span>}
@@ -131,7 +141,7 @@ export default function Gpt2Challenge(){
      return <button type="button" class={`g2c-choice${state}`} disabled={revealed} aria-pressed={revealed?i===pick:undefined} onClick={()=>choose(i)}>
       <kbd aria-hidden="true">{String(i+1)}</kbd>
       <span class="g2c-option" dir="ltr" lang="en" translate={false}>{word}</span>
-      {revealed&&<span class="g2c-tags">{i===pick&&<span class="g2c-tag is-you">You</span>}{i===model&&<span class="g2c-tag is-gpt">GPT-2</span>}</span>}
+      {revealed&&<span class="g2c-tags">{i===pick&&<span class="g2c-tag is-you">You</span>}{i===model&&<span class="g2c-tag is-gpt">{keepNames('GPT-2')}</span>}</span>}
       {revealed&&<span class="g2c-meter"><span class="g2c-meter-track"><span class="g2c-meter-fill" style={`--value:${item.probs[i]}`}/></span><b dir="ltr">{percent(item.probs[i]!)}</b></span>}
      </button>;
     })}
@@ -139,11 +149,11 @@ export default function Gpt2Challenge(){
    <div class="g2c-reveal" aria-live="polite">
     {revealed&&<>
      <p class={`g2c-verdict${pick===item.answer?' is-win':' is-loss'}`}>{pick===item.answer?'Right!':pick===-1?"Time's up.":'Not this time.'}</p>
-     <p class="g2c-model">{model===item.answer?'GPT-2 got it right.':'GPT-2 got it wrong.'} <span class="g2c-top">{'Its top guess from its whole vocabulary:'} <code dir="ltr">{JSON.stringify(item.top1)}</code></span></p>
+     <p class="g2c-model">{keepNames(model===item.answer?'GPT-2 got it right.':'GPT-2 got it wrong.')} <span class="g2c-top">{'Its top guess from its whole vocabulary:'} <code dir="ltr">{JSON.stringify(item.top1)}</code></span></p>
      <button type="button" class="game-btn is-primary g2c-next" onClick={next}>{round+1>=ROUNDS?'See your result':'Next word'} <span aria-hidden="true">→</span></button>
     </>}
    </div>
   </div>}
-  <p class="toy-note">GPT-2 small (124M parameters, 2019). Its choices were recorded once with transformers.js; nothing runs live.</p>
+  <p class="toy-note">{keepNames('GPT-2 small (124M parameters, 2019). Its choices were recorded once with transformers.js; nothing runs live.')}</p>
  </section>;
 }

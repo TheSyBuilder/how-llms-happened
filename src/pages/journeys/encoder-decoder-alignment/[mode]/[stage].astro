@@ -1,6 +1,6 @@
 ---
 import { legacyDestination } from "../../../../lib/chapters";
-import { getBuiltStagePaths } from "../../../../lib/site-data";
-export function getStaticPaths() { return getBuiltStagePaths("encoder-decoder-alignment"); }
+import { legacyStagePaths } from "../../../../lib/legacy-routes";
+export function getStaticPaths() { return legacyStagePaths("encoder-decoder-alignment"); }
 return Astro.redirect(legacyDestination(Astro.url.pathname), 301);
 ---

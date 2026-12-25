@@ -1,27 +1,36 @@
-/* GPT-4 · What's in the picture? Tokens only; logical properties for RTL. */
+/* GPT-4 · a picture becomes tokens. Tokens only; logical properties for RTL. */
 .vision-game { margin-block-start:24px; }
-.vision-board { display:grid; grid-template-columns:minmax(0, 360px) minmax(0, 1fr); gap:20px; align-items:start; }
-.vision-picture { position:relative; margin:0; }
-.vision-picture svg, .vision-tiles { display:block; inline-size:100%; aspect-ratio:1; border-radius:var(--radius); }
-.vision-picture svg { border:2px solid var(--ink); }
-.vision-tiles { position:absolute; inset-block-start:0; inset-inline-start:0; display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr); padding:2px; direction:ltr; }
-.vision-tile { display:grid; place-items:center; min-block-size:44px; min-inline-size:44px; margin:0; padding:0; background:var(--ink); color:var(--surface); border:2px solid var(--paper); font:700 26px/1 var(--display); cursor:pointer; transition:opacity 200ms ease, background-color 120ms ease; }
-.vision-tile:first-child { border-start-start-radius:10px; }
-.vision-tile:nth-child(3) { border-start-end-radius:10px; }
-.vision-tile:nth-child(7) { border-end-start-radius:10px; }
-.vision-tile:last-child { border-end-end-radius:10px; }
-button.vision-tile:hover { background:var(--deep); }
-button.vision-tile:focus-visible { outline:3px solid var(--accent); outline-offset:-5px; }
-.vision-tile.is-open { background:transparent; border-color:transparent; cursor:default; }
-.vision-picture figcaption { margin-block-start:8px; font-size:15px; }
-.vision-picture figcaption > span { color:var(--muted); font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
-.vision-side { display:grid; gap:8px; }
-.vision-side .game-choices { grid-template-columns:repeat(2, minmax(0, 1fr)); margin-block:8px; }
-.vision-verdict { display:grid; gap:10px; }
-.vision-you { font:700 20px/1.3 var(--display); }
-.vision-you b { color:var(--good); }
-.vision-text-model { padding:10px 12px; background:var(--paper); border:2px dashed var(--ink); border-radius:10px; font-size:15px; }
-.vision-text-model > span { display:block; color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
-.vision-verdict .game-btn { justify-self:start; }
-@media (max-width: 640px) { .vision-board { grid-template-columns:minmax(0, 1fr); } .vision-picture { max-inline-size:360px; } }
-@media (prefers-reduced-motion: reduce) { .vision-tile { transition:none; } }
+.vision-board { display:grid; grid-template-columns:minmax(0, 380px) minmax(0, 1fr); grid-template-rows:auto 1fr; gap:14px 24px; align-items:start; }
+.vision-game .vision-ask p, .vision-game .vision-side p { margin:0; max-inline-size:none; }
+.vision-ask { display:grid; gap:4px; }
+.vision-game .vision-ask .vision-question { color:var(--ink); font:600 22px/1.3 var(--display); }
+.vision-picture { position:relative; grid-row:1 / 3; direction:ltr; }
+.vision-picture > svg { display:block; inline-size:100%; border:2px solid var(--ink); border-radius:var(--radius); }
+.vision-game .vision-cut { position:absolute; inset-block-end:16px; inset-inline-start:50%; transform:translateX(-50%); white-space:nowrap; }
+.vision-grid { position:absolute; inset:2px; display:grid; grid-template-columns:repeat(4, 1fr); grid-template-rows:repeat(4, 1fr); }
+.vision-grid button { position:relative; margin:0; padding:0; background:transparent; border:3px solid var(--paper); color:var(--ink); cursor:pointer; }
+.vision-grid button::before { content:""; position:absolute; inset:0; background:var(--paper); opacity:calc(var(--veil, 0) * .82); transition:opacity 220ms ease; }
+.vision-grid button[aria-pressed="true"] { border-color:var(--ink); box-shadow:inset 0 0 0 3px var(--accent); }
+.vision-grid button:hover:not([aria-disabled="true"]) { border-color:var(--ink); }
+.vision-grid button:focus-visible { outline:3px solid var(--accent); outline-offset:-6px; z-index:1; }
+.vision-grid button[aria-disabled="true"] { cursor:default; }
+.vision-grid button.is-needed { border-color:var(--good); box-shadow:none; }
+.vision-grid button.is-miss { border:3px dashed var(--bad); box-shadow:none; }
+/* Bottom corner: the top one hides the dog’s face. */
+.vision-grid b { position:absolute; inset-block-end:3px; inset-inline-end:3px; padding:1px 6px; background:var(--surface); color:var(--ink); border:1.5px solid var(--ink); border-radius:var(--radius-pill); font:700 14px/1.3 var(--display); }
+.vision-side { display:grid; gap:12px; justify-items:start; }
+.vision-label { color:var(--muted); font-size:14px; }
+.vision-tokens { display:grid; gap:10px; inline-size:100%; }
+.vision-words { display:flex; flex-wrap:wrap; gap:4px; justify-self:start; direction:ltr; }
+.vision-words span { padding:2px 8px; background:var(--surface); border:2px solid var(--ink); border-radius:6px; font:600 15px/1.5 var(--display); }
+.vision-strip { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:4px; direction:ltr; }
+.vision-strip > span { position:relative; aspect-ratio:1; overflow:hidden; border:2px solid var(--line); border-radius:6px; }
+.vision-strip svg { display:block; inline-size:100%; block-size:100%; }
+.vision-strip .is-on { border-color:var(--ink); }
+.vision-strip .is-needed { border-color:var(--good); }
+.vision-strip i { position:absolute; inset-block-end:0; inset-inline-start:0; inline-size:7px; background:var(--ink); }
+.vision-missing { display:grid; place-items:center; min-block-size:64px; border:2px dashed var(--line); border-radius:var(--radius); color:var(--muted); font-size:15px; }
+.vision-verdict { display:grid; gap:10px; justify-items:start; }
+.vision-game .vision-side .vision-you { color:var(--ink); font:600 19px/1.4 var(--display); }
+@media (max-width: 720px) { .vision-game .vision-cut { inset-block:34% auto; } .vision-board { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; } .vision-picture { grid-row:auto; inline-size:100%; max-inline-size:320px; justify-self:center; } }
+@media (prefers-reduced-motion: reduce) { .vision-grid button::before { transition:none; } }

@@ -15,6 +15,26 @@
 .eliza-tells details p { margin:0 0 8px; font-size:14px; line-height:1.45; }
 
 .eliza-terminal { display:grid; grid-template-columns:minmax(0, 1fr); min-inline-size:0; gap:12px; padding:clamp(12px, 3vw, 20px); background:var(--surface); border:2px solid var(--ink); border-block-start:8px solid var(--era); border-radius:var(--radius); box-shadow:var(--shadow-hard); }
+.eliza-chat { display:grid; grid-template-columns:minmax(0, 1fr); align-content:start; gap:12px; min-inline-size:0; }
+.eliza-inside { min-inline-size:0; padding:10px 14px; background:var(--paper); border:2px solid var(--ink); border-radius:var(--radius); }
+.eliza-inside h3 { margin:0 0 6px; font:700 15px/1.3 var(--display); }
+.eliza-inside ol { display:grid; gap:8px; margin:0; padding:0; list-style:none; counter-reset:step; }
+.eliza-inside li { display:grid; gap:4px; min-inline-size:0; padding-inline-start:30px; position:relative; counter-increment:step; }
+.eliza-inside li::before { content:counter(step); position:absolute; inset-inline-start:0; inset-block-start:0; display:grid; place-items:center; inline-size:22px; block-size:22px; border:2px solid var(--ink); border-radius:50%; font:700 12px/1 var(--display); }
+.eliza-inside b { font:700 15px/1.5 var(--display); }
+.eliza-inside li > p { margin:0; color:var(--muted); font-size:13px; line-height:1.4; }
+.eliza-inside li > .eliza-bits { display:flex; flex-wrap:wrap; align-items:center; gap:4px; color:var(--ink); font:500 15px/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow-wrap:anywhere; }
+.eliza-bits > span { min-inline-size:0; padding:1px 5px; border:1px solid var(--line); border-radius:5px; }
+.eliza-bits > .is-key { background:var(--era); color:var(--on-accent); border:2px solid var(--ink); font-weight:700; }
+.eliza-bits.is-cuts > span { border:2px solid var(--ink); }
+.eliza-bits > .is-used, .eliza-bits.is-cuts > .is-used { border:2px dashed var(--ink); background:var(--accent); color:var(--on-accent); }
+.eliza-bits.is-cuts > span > span + span::before { content:' '; }
+.eliza-bits s { opacity:.75; }
+.eliza-bits .is-swapped > span { font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.eliza-bits > .is-stock { padding-inline:0; border-color:transparent; }
+.eliza-inside .is-live li { animation:eliza-in 200ms ease-out backwards; }
+.eliza-inside .is-live li:nth-child(2) { animation-delay:350ms; }
+.eliza-inside .is-live li:nth-child(3) { animation-delay:700ms; }
 .eliza-log { max-block-size:min(56vh, 460px); min-block-size:180px; min-inline-size:0; padding:4px 2px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
 .eliza-lines { display:grid; grid-template-columns:minmax(0, 1fr); align-content:start; gap:12px; margin:0; padding:0; list-style:none; }
 .eliza-line { display:grid; gap:4px; min-inline-size:0; max-inline-size:88%; animation:eliza-in 180ms ease-out; }
@@ -57,7 +77,21 @@
 
 @keyframes eliza-in { from { opacity:0; transform:translateY(4px); } }
 @media (max-width: 480px) { .eliza-line { max-inline-size:100%; } .eliza-text { font-size:16px; } }
-@media (prefers-reduced-motion: reduce) { .eliza-line { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .eliza-line, .eliza-inside .is-live li { animation:none; } }
+/* On a phone the three tells share one row and the chat comes before the workings, so the message box is on the first screen. */
+@media (max-width:759px) { .eliza-inside { order:1; } }
+@media (max-width:640px) {
+ .eliza-game { gap:10px; }
+ .eliza-tells { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+ .eliza-tells li { flex-direction:column; align-items:center; gap:0; padding:4px 6px; text-align:center; }
+ .eliza-tells li:has([open]) { grid-column:1 / -1; }
+ .eliza-tell-mark { display:none; }
+ .is-caught .eliza-tell-mark { display:inline-grid; inline-size:20px; block-size:20px; margin-block-start:4px; }
+ .eliza-tells summary { justify-content:center; font-size:15px; text-decoration:underline dotted; text-underline-offset:4px; }
+ .eliza-tells summary::after { display:none; }
+ .eliza-log { min-block-size:112px; }
+}
+@media (min-width:760px) { .eliza-terminal { grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr); align-items:start; gap:16px; } }
 .eliza-log:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
 
 @media (min-width:1000px) {

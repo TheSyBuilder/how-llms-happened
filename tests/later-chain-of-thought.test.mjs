@@ -1,17 +1,37 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import ts from 'typescript';
-import {createRequire} from './helpers/component-require.mjs';
-const real=createRequire(import.meta.url);
-function load(path){const {outputText}=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'preact'}});const exports={};new Function('require','exports',outputText)(id=>id==='./played'?load('../src/components/later/played.ts'):/\.css$|\/game\/|\/lib\/progress/.test(id)?{default:()=>null,markPlayed(){}}:real(id),exports);return exports;}
-const api=load('../src/components/later/ChainOfThought.tsx');
-test('every worked solution has exactly one planted wrong step',()=>{
- assert.equal(api.puzzles.length,5);
- for(const p of api.puzzles){assert.ok(p.bad>=0&&p.bad<p.steps.length);assert.ok(p.why.length>0);}
+import * as api from '../src/components/later/chain-sim.ts';
+const seeded=()=>{let s=7;return ()=>(s=(s*48271)%2147483647)/2147483647;};
+test('the solver’s problems have the answers the board shows, and a split uses one line per cut',()=>{
+ assert.deepEqual(api.problems.map(api.answer),[35,62]);
+ assert.deepEqual(api.groups(6,[false,true,false,true,true]),[2,2,1,1]);
+ for(const p of api.problems)assert.deepEqual(api.groups(p.ops.length,[]),[p.ops.length]);
 });
-test('points reward finding the step and speed; three stars need all five and pace',()=>{
- assert.equal(api.stepPoints(false,20),0);assert.equal(api.stepPoints(true,20),150);assert.equal(api.stepPoints(true,-3),50);
- assert.equal(api.MAX_POINTS,750);
- assert.deepEqual([api.chainStars(5,600),api.chainStars(5,400),api.chainStars(4,700),api.chainStars(2,100),api.chainStars(1,150)],[3,2,2,1,0]);
+test('more lines help because crowded operations slip more, and an even split is best on the longer problem',()=>{
+ for(let m=2;m<api.SLIP.length;m++)assert.ok(api.SLIP[m]>api.SLIP[m-1]);
+ const long=api.problems[1];
+ assert.ok(api.chance([6])<.05);assert.ok(api.chance([2,2,1,1])>api.chance([3,1,1,1]));
+ assert.equal(api.bestChance(6,4),api.chance([2,2,1,1]));
+ assert.equal(api.splitPoints(long,[2,1,2,1]),20);assert.equal(api.splitPoints(long,[3,1,1,1]),10);assert.equal(api.splitPoints(long,[3,3]),0);
+});
+test('a split that is not the best is told what was off, and only then',()=>{
+ const long=api.problems[1];
+ assert.equal(api.splitFault(long,[2,2,1,1]),null);
+ assert.deepEqual(api.splitFault(long,[3,1,1,1]),{unused:0,most:3});assert.deepEqual(api.splitFault(long,[3,3]),{unused:2,most:3});assert.deepEqual(api.splitFault(long,[2,2,2]),{unused:1,most:2});
+});
+test('attempts follow the slip rates and land in the right histogram column',()=>{
+ const p=api.problems[0],never=()=>.999;
+ assert.equal(api.attempt(p,[4],never),35);
+ const random=seeded(),many=n=>Array.from({length:4000},()=>api.attempt(p,n,random)).filter(v=>v===35).length/4000;
+ // Two slips can cancel out, so the simulated rate may sit a little above the no-slip chance.
+ for(const sizes of [[4],[1,1,1,1]]){const rate=many(sizes);assert.ok(rate>api.chance(sizes)-.03&&rate<api.chance(sizes)+.06,`${sizes}: ${rate}`);}
+ assert.deepEqual([0,1,4,5,-1,-99].map(api.column),[5,6,6,7,4,0]);
+ assert.equal(api.histogram([35,35,36,0],35).reduce((a,b)=>a+b),4);
+});
+test('the paper’s scores: every model under 10B drops with written steps, and the largest of each family gains',()=>{
+ const under=api.scores.filter(s=>s.size<10);
+ assert.equal(under.length,7);assert.ok(under.every(s=>s.on<s.off));
+ assert.deepEqual([api.small.off,api.small.on,api.large.off,api.large.on],[4.9,4.1,17.9,56.9]);
+ assert.equal(api.guessPoints(57,56.9),20);assert.equal(api.guessPoints(0,56.9),0);
+ assert.deepEqual([80,60,35,34].map(api.chainStars),[3,2,1,0]);
 });

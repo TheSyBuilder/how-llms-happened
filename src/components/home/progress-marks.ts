@@ -1,6 +1,7 @@
 // Paints saved progress onto the static home page: [data-progress] items and [data-progress-count] counters.
 import {getProgress,onProgress} from '../../lib/progress';
 import {t} from '../../i18n/core';
+import {isolateLatin} from '../../i18n/runs';
 function paint(){
  const all=getProgress(),slugs=new Set<string>(),played=new Set<string>();
  for(const node of document.querySelectorAll<HTMLElement>('[data-progress]')){
@@ -13,7 +14,10 @@ function paint(){
   stars.hidden=count===undefined;
   if(count!==undefined){stars.textContent='★'.repeat(count)+'☆'.repeat(3-count);stars.setAttribute('aria-label',t(`${count} of 3 stars`));}
  }
- for(const counter of document.querySelectorAll('[data-progress-count]'))counter.textContent=t(`You've played ${played.size} / ${slugs.size}`);
+ for(const counter of document.querySelectorAll('[data-progress-count]')){
+  counter.textContent=t(`You've played ${played.size} / ${slugs.size}`);
+  if(document.documentElement.lang==='ar')isolateLatin(counter);
+ }
 }
 paint();
 onProgress(paint);

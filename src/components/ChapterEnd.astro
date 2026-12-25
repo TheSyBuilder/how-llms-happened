@@ -1,14 +1,30 @@
 ---
-import { firstSteps } from '../lib/first-steps';
+import { metaFor } from '../lib/chapter-meta';
+import { childrenOf, stops } from '../lib/lineage';
 import { localeFromPath, localePath } from '../i18n/core';
 interface Props { slug: string; title: string; hook: string; }
 const {slug,title,hook}=Astro.props;
-const discovery=firstSteps[slug];
+const stop=stops.find((item)=>item.slug===slug);
+const children=childrenOf(slug);
+const groups=[
+ {kind:'built-on',label:'Picked up by',note:undefined},
+ {kind:'echo',label:'Echoed later in',note:'Our comparison, not a known influence.'},
+].map((group)=>({...group,chapters:children.filter((link)=>link.kind===group.kind).map((link)=>metaFor(link.to)!)})).filter((group)=>group.chapters.length>0);
 // The script rebuilds this from the page (translated title, current address); this is the no-JS fallback.
 const playUrl=`${new URL(Astro.site ?? 'https://thesybuilder.github.io').origin}${localePath(`/chapters/${slug}/`,localeFromPath(Astro.url.pathname))}#play`;
 const intent=(text:string,url:string)=>`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 ---
-{discovery && <section class="chapter-end" aria-label="Take the idea with you"><p class="eyebrow">Tell a friend</p><p>{discovery.idea}</p><div class="share-actions"><button class="share-experiment" type="button">Copy experiment link</button><a class="share-x" href={intent(`${title} — ${hook}`,playUrl)} target="_blank" rel="noopener noreferrer">Share on X</a><a class="share-star" href="https://github.com/TheSyBuilder/how-llms-happened">Enjoyed this? Star on GitHub ↗</a></div><span class="share-status" role="status"></span></section>}
+<section class="chapter-end" aria-labelledby="left-unsolved" data-answer={stop?.answer}>
+ <h2 class="lineage-kind" id="left-unsolved">Left unsolved</h2>
+ {stop && <p class="chapter-end-leaves">{stop.leaves}</p>}
+ {groups.map((group)=><div class="chapter-children" data-kind={group.kind}>
+  <h3 class="lineage-kind">{group.label}</h3>
+  <ul>{group.chapters.map((child)=><li><a href={`/chapters/${child.slug}/#play`}><bdi dir="ltr">{child.year}</bdi><span>{child.title}</span><span class="dir-arrow" aria-hidden="true">→</span></a></li>)}</ul>
+  {group.note && <p class="lineage-note">{group.note}</p>}
+ </div>)}
+ {children.length===0 && <p class="chapter-end-today">This is where the story stands today.</p>}
+ <div class="share-actions"><button class="share-experiment" type="button">Copy experiment link</button><a class="share-x" href={intent(`${title} — ${hook}`,playUrl)} target="_blank" rel="noopener noreferrer"><span>Share on X</span></a><a class="share-star" href="https://github.com/TheSyBuilder/how-llms-happened"><span>Enjoyed this? Star on GitHub ↗</span></a></div><span class="share-status" role="status"></span>
+</section>
 <script>
 import {t} from "../i18n/core";
 const playUrl=()=>{const url=new URL(location.href);url.hash='play';return url.href;};

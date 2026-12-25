@@ -1,0 +1,101 @@
+/* Induction heads. Tokens only. Black pair = match, lime pair = copy; shape and outline repeat what colour says. */
+.ih-game { display:grid; gap:14px; }
+.chapter-page .ih-game .goal-bar { margin-block-end:0; }
+.ih-setup { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 20px; }
+.ih-presets { display:flex; flex-wrap:wrap; gap:8px; }
+.ih-presets .game-btn { padding-inline:16px; }
+.ih-type { display:flex; align-items:center; gap:10px; font-size:15px; }
+.ih-type input { inline-size:7.5em; min-block-size:44px; padding:4px 12px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius); font:600 18px/1.2 var(--display); letter-spacing:.06em; }
+.ih-question { font:600 clamp(18px, 2.4vw, 21px)/1.35 var(--display); letter-spacing:-.01em; }
+.ih-question:focus { outline:none; }
+.ih-game .ih-intro { max-inline-size:66ch; margin:0; font-size:16px; line-height:1.45; }
+.ih-stage { display:grid; gap:14px; align-items:start; }
+.ih-main { display:grid; gap:10px; min-inline-size:0; }
+.ih-empty { padding:40px 16px; border:2px dashed var(--ink); border-radius:var(--radius); text-align:center; }
+
+.ih-frame { min-inline-size:0; padding:6px 0; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.ih-board { inline-size:100%; margin-inline:auto; container-type:inline-size; }
+.ih-board-in { --u:calc(100cqi / var(--w)); }
+.ih-lines { display:block; inline-size:100%; overflow:visible; fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ih-lines text { fill:var(--ink); stroke:none; font:700 12px var(--display); }
+.ih-lines .ih-tip { fill:var(--ink); stroke-width:1; }
+.ih-caption text { font:500 11px var(--body); }
+.ih-weight rect { fill:var(--surface); stroke-width:1.5; }
+.ih-copy path { stroke-width:9; stroke-linecap:butt; }
+.ih-copy .is-core { stroke:var(--accent); stroke-width:5.5; }
+.ih-copy .is-tip { fill:var(--accent); stroke-width:1.75; }
+.ih-tiles { display:grid; }
+.ih-tile { display:grid; place-items:center; block-size:max(52px, calc(var(--u) * 46)); margin:0; padding:0 calc(var(--u) * 1.5); background:none; border:0; color:var(--ink); font:700 calc(var(--u) * 21)/1 var(--display); }
+.ih-tile > span { display:grid; place-items:center; inline-size:100%; block-size:100%; background:var(--paper); border:2px solid var(--ink); border-radius:calc(var(--u) * 6); }
+.ih-tile.is-start > span { inline-size:calc(var(--u) * 12); background:var(--line); }
+.ih-tile.is-reading > span { background:var(--ink); color:var(--paper); }
+.ih-tile.is-next { padding-inline-start:calc(var(--u) * 6); }
+.ih-tile.is-next > span { border-style:dashed; }
+.ih-tile.is-next.is-known > span { border-style:solid; }
+.ih-tile.is-copied > span { background:var(--accent); color:var(--on-accent); }
+.ih-tile.is-picked > span { outline:3px dashed var(--deep); outline-offset:2px; }
+button.ih-tile { cursor:pointer; touch-action:manipulation; }
+button.ih-tile:hover > span { box-shadow:inset 0 0 0 3px var(--accent); }
+button.ih-tile:focus-visible { outline-offset:-1px; border-radius:calc(var(--u) * 7); }
+.ih-note path { stroke-width:1.5; }
+.ih-note .is-tag { fill:var(--paper); stroke-width:1.75; }
+.ih-note text { font-size:15px; }
+.ih-note.is-match .is-tag { fill:var(--ink); }
+.ih-note.is-match text { fill:var(--paper); }
+
+.ih-odds { display:grid; gap:6px; margin:0; padding:0; list-style:none; direction:ltr; }
+.ih-odds li { display:grid; grid-template-columns:1.2em minmax(0, 1fr) 3em; align-items:center; gap:10px; font-variant-numeric:tabular-nums; font-size:15px; }
+.ih-odds b { font:700 20px/1 var(--display); }
+.ih-odds li > span:last-child { text-align:end; }
+
+.ih-heads { display:grid; gap:10px; }
+.ih-layer { display:grid; gap:6px; }
+.ih-layer > p { font:600 14px/1.3 var(--display); }
+.ih-layer > div { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.ih-head { display:grid; align-content:center; justify-items:start; gap:2px; min-block-size:64px; padding:8px 10px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius); font:500 13px/1.25 var(--body); text-align:start; }
+.ih-head b { font:700 19px/1.1 var(--display); }
+button.ih-head { cursor:pointer; transition:transform 120ms ease, box-shadow 120ms ease; }
+button.ih-head:hover:not(:disabled) { transform:translate(-2px, -2px); box-shadow:var(--shadow-hard); }
+button.ih-head:disabled { opacity:.5; cursor:not-allowed; }
+button.ih-head[aria-pressed="true"]:not(.is-off), .ih-head.is-key { background:var(--accent); color:var(--on-accent); }
+.ih-head.is-off { border-style:dashed; background:none; }
+.ih-head.is-off b { text-decoration:line-through 3px; }
+.ih-head.is-asked { box-shadow:inset 0 0 0 2px var(--ink); }
+.ih-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+.ih-line { flex:1 1 220px; margin:0; font-size:17px; line-height:1.4; }
+.ih-verdict { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px 16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); box-shadow:var(--shadow-hard); }
+.ih-verdict p { flex:1 1 260px; margin:0; font-size:17px; line-height:1.45; }
+.ih-verdict.is-good strong { color:var(--good); }
+.ih-verdict.is-bad strong { color:var(--bad); }
+.ih-game .game-choices { margin-block:0; }
+
+.ih-real { display:grid; gap:14px; justify-items:start; }
+.ih-limits { max-inline-size:64ch; font-size:16px; line-height:1.5; }
+.ih-evidence { inline-size:100%; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.ih-evidence-title { margin-block-end:12px; font:700 18px/1.3 var(--display); }
+.ih-evidence svg { display:block; inline-size:100%; max-inline-size:600px; margin-inline:auto; direction:ltr; }
+.ih-evidence text { fill:var(--ink); font:500 12px var(--body); }
+.ih-evidence .is-strong { font:700 14px var(--display); }
+.ih-evidence .on-accent { fill:var(--on-accent); }
+.ih-axis { fill:none; stroke:var(--ink); stroke-width:2; }
+.ih-window { fill:none; stroke:var(--ink); stroke-width:1.5; stroke-dasharray:3 5; }
+.ih-before { fill:none; stroke:var(--ink); stroke-width:2; stroke-dasharray:6 4; }
+.ih-after { fill:var(--accent); stroke:var(--ink); stroke-width:2; }
+.ih-jump { fill:none; stroke:var(--ink); stroke-width:4; }
+.story-section > p + .ih-evidence { margin-block-start:30px; }
+.ih-evidence figcaption { max-inline-size:68ch; }
+
+.ih-steps { display:grid; gap:22px; margin-block-start:30px; }
+.ih-steps > div { display:grid; gap:10px; }
+.ih-steps p { margin:0; font-size:16px; line-height:1.45; }
+.ih-steps figcaption { margin:0; }
+
+@media (min-width:760px) {
+ .ih-stage:not(.is-wide) { grid-template-columns:minmax(0, 1fr) 300px; gap:20px; }
+ .ih-steps { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+ .ih-steps figcaption { grid-column:1 / -1; }
+}
+/* On a phone the heads to switch come before the board. Neither the board nor the odds can take the focus while they do. */
+@media (max-width:759px) { .ih-heads:has(button) { order:-1; } .ih-heads:has(button) .ih-head { min-block-size:52px; padding-block:4px; } }
+@media (max-width:420px) { .ih-head { padding:8px; } }
+@media (prefers-reduced-motion:reduce) { button.ih-head { transition:none; } button.ih-head:hover:not(:disabled) { transform:none; } }

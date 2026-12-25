@@ -1,8 +1,10 @@
 # ConvS2S: causal windows and layerwise source reads
 
+> This describes an earlier version of the site. The code it links to has been removed, so those links open an older commit that still has it.
+
 ## Scope and sources
 
-The [fourth-slice contract](sequence-slice-contract.md) admits this calculation family while every chapter remains planned. The [fixture](../data/fixtures/convs2s-layers.json), [closed schema](../schemas/convs2s-fixture.schema.json), [engine](../src/lib/convs2s-engine.ts) and [tests](../tests/convs2s-engine.test.mjs) distinguish two supplied-state paper-equation reads from an explicit two-layer implementation comparison. All vectors and weights are authored teaching values. Encoder keys are supplied; no encoder training, vocabulary head, loss, optimizer, dropout or translation experiment is reproduced.
+The [fourth-slice contract](sequence-slice-contract.md) admits this calculation family while every chapter remains planned. The [fixture](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/fixtures/convs2s-layers.json), [closed schema](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/schemas/convs2s-fixture.schema.json), [engine](https://github.com/TheSyBuilder/how-llms-happened/blob/83735394517dfc968dc9a78ea77136591f0e2cc9/src/lib/convs2s-engine.ts) and [tests](https://github.com/TheSyBuilder/how-llms-happened/blob/83735394517dfc968dc9a78ea77136591f0e2cc9/tests/convs2s-engine.test.mjs) distinguish two supplied-state paper-equation reads from an explicit two-layer implementation comparison. All vectors and weights are authored teaching values. Encoder keys are supplied; no encoder training, vocabulary head, loss, optimizer, dropout or translation experiment is reproduced.
 
 Primary sources checked on 23 October 2026:
 

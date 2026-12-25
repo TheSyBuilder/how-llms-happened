@@ -18,14 +18,14 @@ const entries: [string, string, string, string[], string][] = [
     "What if every word could look at the others directly?",
     "vaswani-2017",
     [],
-    "Steer an attention query and hide future words.",
+    "Predict where each word of your own sentence will look, then change it.",
   ],
   [
     "pretraining",
     "Can reading first make a model easier to teach?",
     "radford-2018",
     ["peters-2017", "howard-ruder-2018"],
-    "Compare a small learner from scratch and with a head start.",
+    "Let one of two small learners read first, then teach both with a few labels.",
   ],
   [
     "bert",
@@ -39,21 +39,21 @@ const entries: [string, string, string, string[], string][] = [
     "Can a task be hidden inside a piece of text?",
     "radford-2019",
     [],
-    "Change a prompt prefix and compare toy continuations.",
+    "Predict what a word counter writes after a cue, then change the pages it read.",
   ],
   [
     "scaling-laws",
     "What changes when we make a language model bigger?",
     "kaplan-2020",
     ["rae-2021", "chowdhery-2022"],
-    "Spend a training budget across model size and data.",
+    "Predict a bigger model’s loss from small ones.",
   ],
   [
     "gpt-3",
     "Can examples in a prompt teach a new pattern?",
     "brown-2020",
     [],
-    "Add examples to a tiny pattern-completion prompt.",
+    "Choose which examples to put in a prompt until only one rule fits.",
   ],
   [
     "retrieval",
@@ -61,6 +61,13 @@ const entries: [string, string, string, string[], string][] = [
     "lewis-2020",
     ["guu-2020", "lee-2019", "karpukhin-2020"],
     "Edit a tiny library and retrieve evidence for a question.",
+  ],
+  [
+    "clip",
+    "Can a caption teach a computer to see?",
+    "clip-2021",
+    ["goh-2021"],
+    "Train two tiny encoders to match pictures with captions, then fool them.",
   ],
   [
     "human-feedback",
@@ -95,27 +102,27 @@ const entries: [string, string, string, string[], string][] = [
     "What becomes possible when you can run the model yourself?",
     "llama",
     ["zhang-2022", "bigscience-2022", "laurencon-2022", "lora"],
-    "Fit toy models into a memory budget.",
+    "Squeeze learned numbers until the answers break.",
   ],
   [
     "mixture-of-experts",
     "Does every word need to use every part of a model?",
     "fedus-2021",
     ["jacobs-1991", "shazeer-2017", "mixtral"],
-    "Route tokens to small specialist networks.",
+    "Train a small router to share work among experts.",
   ],
   [
     "tools-and-agents",
-    "What if the next token could start an action?",
+    "What if a model’s next words could start an action?",
     "yao-2022",
     ["schick-2023"],
-    "Choose a tool, observe its result, and take another step.",
+    "Supply an agent’s thoughts and race a run that has none.",
   ],
   [
     "dpo",
     "Can comparing two answers be enough to improve a model?",
     "rafailov-2023",
-    [],
+    ["razin-2024"],
     "Adjust preference strength between two toy answers.",
   ],
   [
@@ -126,6 +133,13 @@ const entries: [string, string, string, string[], string][] = [
     "Compare answer-only and step-by-step examples on a tiny puzzle.",
   ],
   [
+    "induction-heads",
+    "A trained model’s numbers are frozen. How can it pick up a pattern from your prompt?",
+    "olsson-2022",
+    ["elhage-2021", "yin-steinhardt-2025"],
+    "Switch attention heads off in a tiny transformer and predict what breaks.",
+  ],
+  [
     "reasoning",
     "OpenAI’s o1 thought before it answered. Can more thinking time make an answer better?",
     "deepseek-ai-2025",
@@ -133,11 +147,18 @@ const entries: [string, string, string, string[], string][] = [
     "Allocate a small search budget to a multi-step puzzle.",
   ],
   [
+    "features",
+    "One number inside a model can stand for many ideas. Can we pull them apart?",
+    "templeton-2024",
+    ["elhage-2022", "bricken-2023", "golden-gate-claude", "axbench"],
+    "Pack five ideas into two numbers, find them again and turn one up.",
+  ],
+  [
     "now",
-    "What does a useful model need around it?",
+    "How can a model remember more in the same memory?",
     "deepseek-v4-1",
     ["deepseek-v4", "claude-opus-5-5", "gemini-4-argon", "gpt-6-astra", "flash-attention", "mamba"],
-    "Send the right notes, fetch a gate status and try routes in a tiny delivery planner.",
+    "Fit a growing chat into a fixed memory bar, then answer questions from what is left.",
   ],
   [
     "drop-recurrence",
@@ -156,7 +177,7 @@ const entries: [string, string, string, string[], string][] = [
     "How much can the last letter tell us about the next?",
     "markov-1913",
     ["shannon-1948", "shannon-1951"],
-    "Generate letters from tiny transition counts.",
+    "Press A or B at random while a counter and a real coin show whether you have a pattern.",
   ],
   [
     "zero-counts",
@@ -177,7 +198,14 @@ const entries: [string, string, string, string[], string][] = [
     "What if similar words lived near each other?",
     "word2vec",
     ["hinton-1986"],
-    "Move words in a tiny map and compare their neighbors.",
+    "Guess a hidden word on a map, then add and subtract words.",
+  ],
+  [
+    "backpropagation",
+    "When a network gets it wrong, which of its connections should change?",
+    "rumelhart-hinton-williams-1986",
+    ["linnainmaa-1976", "werbos-1990"],
+    "Set a tiny network’s weights by hand, trace the blame for a mistake, then let it learn.",
   ],
   [
     "elman",
@@ -209,7 +237,7 @@ const entries: [string, string, string, string[], string][] = [
     "Can a running memory help predict the next word?",
     "mikolov-2010",
     [],
-    "Read two histories with the same ending; compare a three-word window with a fading recurrent state.",
+    "Hide a noun from a fixed window with a few extra words, and see whether a running memory still knows it.",
   ],
   [
     "graves",
@@ -237,7 +265,7 @@ const entries: [string, string, string, string[], string][] = [
     "How does a model read a word it has never seen?",
     "sennrich-2016",
     ["gage-1994", "radford-2019"],
-    "Split any text into real GPT-2 tokens and beat three token challenges.",
+    "Split any text into real GPT-2 tokens and beat four token challenges.",
   ],
   [
     "attention",
@@ -265,7 +293,7 @@ export const chapters: Chapter[] = chapterMeta.map(({ slug, title, year }) => {
     anchor: resolveWork(anchor),
     related: related.map(resolveWork),
     toy,
-    status: ["transformer", "pretraining", "bert", "gpt-2", "scaling-laws", "gpt-3", "retrieval", "human-feedback", "chatgpt", "gpt-4", "chinchilla", "open-models", "mixture-of-experts", "tools-and-agents", "dpo", "chain-of-thought", "reasoning", "now", "drop-recurrence", "next-letter", "zero-counts", "speech", "word-vectors", "elman", "lstm", "neural-language-model", "rnn-language-model", "graves", "sequence-to-sequence", "attention", "eliza", "tokens"].includes(slug) ? "live" : "planned",
+    status: ["transformer", "pretraining", "bert", "gpt-2", "scaling-laws", "gpt-3", "retrieval", "human-feedback", "chatgpt", "gpt-4", "chinchilla", "open-models", "mixture-of-experts", "clip", "tools-and-agents", "dpo", "chain-of-thought", "induction-heads", "features", "reasoning", "now", "drop-recurrence", "next-letter", "zero-counts", "speech", "word-vectors", "backpropagation", "elman", "lstm", "neural-language-model", "rnn-language-model", "graves", "sequence-to-sequence", "attention", "eliza", "tokens"].includes(slug) ? "live" : "planned",
   };
 });
 if (entries.length !== chapters.length) throw new Error("Chapter entries and chapterMeta differ");

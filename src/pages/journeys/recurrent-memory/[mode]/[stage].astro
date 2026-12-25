@@ -1,6 +1,6 @@
 ---
 import { legacyDestination } from "../../../../lib/chapters";
-import { getBuiltStagePaths } from "../../../../lib/site-data";
-export function getStaticPaths() { return getBuiltStagePaths("recurrent-memory"); }
+import { legacyStagePaths } from "../../../../lib/legacy-routes";
+export function getStaticPaths() { return legacyStagePaths("recurrent-memory"); }
 return Astro.redirect(legacyDestination(Astro.url.pathname), 301);
 ---

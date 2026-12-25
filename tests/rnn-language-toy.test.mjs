@@ -10,53 +10,41 @@ const base = createRequire(import.meta.url);
 const require = id => id.endsWith('.css') || id.includes('/game/') || id.endsWith('/progress') ? {} : base(id);
 const toy = {};
 new Function('require', 'exports', outputText)(require, toy);
-const { readWord, waterChance, targets, judge, par, parTotal, rnnStars, ending } = toy;
-const filler = n => Array(n).fill('we');
-const build = (clue, after) => [clue, ...filler(after - 1), ending];
+const { readWord, barkChance, targets, judge, par, parTotal, rnnStars, phrases, sentenceOf } = toy;
+const words = n => ['the', 'dogs', ...Array(n).fill('outside')];
+const added = chosen => chosen.join(' ').split(' ').filter(Boolean).length;
+// Every set of phrases, in the order listed. Order does not matter to either reader once the noun is out of view.
+const sets = Array.from({ length: 2 ** phrases.length }, (_, mask) => phrases.filter((_, i) => mask >> i & 1));
 
-test('identical endings lose the topic in a fixed window but keep it in the running state', () => {
-  const river = ['river', 'we', 'walked', 'to', 'the', 'bank'], loan = ['loan', ...river.slice(1)];
-  assert.equal(waterChance(river, 3), .5);
-  assert.equal(waterChance(loan, 3), .5);
-  assert.ok(waterChance(river) > .5);
-  assert.ok(waterChance(loan) < .5);
-  const start = [.5, .5]; readWord(start, 'river'); assert.deepEqual(start, [.5, .5]);
+test('a fixed window loses the noun but the running state keeps it', () => {
+  const many = sentenceOf('dogs', ['over there', 'outside']), one = sentenceOf('dog', ['over there', 'outside']);
+  assert.equal(barkChance(many, 3), .5);
+  assert.equal(barkChance(one, 3), .5);
+  assert.ok(barkChance(many) > .5);
+  assert.ok(barkChance(one) < .5);
+  const start = [.5, .5]; readWord(start, 'dogs'); assert.deepEqual(start, [.5, .5]);
 });
 
 test('extra neutral words weaken the running clue monotonically', () => {
   let previous = 1;
-  for (let k = 0; k < 10; k++) { const p = waterChance(['river', ...filler(k)]); assert.ok(p > .5 && p < previous); previous = p; }
+  for (let k = 0; k < 10; k++) { const p = barkChance(words(k)); assert.ok(p > .5 && p < previous); previous = p; }
 });
 
-test('each target is beaten at par and not one word shorter', () => {
+test('each target can be beaten at par and never with fewer words', () => {
   for (const target of targets) {
-    const atPar = build(target.clue, target.window);
-    assert.equal(atPar.length, par(target));
-    assert.ok(judge(atPar, target).beaten, `par ${target.window}`);
-    const short = build(target.clue, target.window - 1);
-    const verdict = judge(short, target);
-    assert.equal(verdict.beaten, false);
-    assert.ok(verdict.window > .55);
+    const winning = sets.filter(chosen => judge(sentenceOf(target.clue, chosen), target).beaten).map(added);
+    assert.equal(Math.min(...winning), par(target));
   }
 });
 
-test('the last target punishes waiting too long: one extra word and the RNN forgets', () => {
-  const target = targets[2];
-  const late = build(target.clue, target.window + 1);
-  const verdict = judge(late, target);
-  assert.ok(verdict.window < .55);
-  assert.ok(verdict.rnn < target.need);
-  assert.equal(verdict.beaten, false);
-  // Words before the clue cost strokes but do not hurt the memory.
-  assert.ok(judge(['we', 'walked', ...build(target.clue, target.window)], target).beaten);
-});
-
-test('the opposite clue inside the window does not count as beating it', () => {
-  const target = targets[0];
-  assert.equal(judge(['river', 'we', 'loan', ending], target).beaten, false);
+test('the last target punishes waiting too long', () => {
+  const winning = new Set(sets.filter(chosen => judge(sentenceOf('dogs', chosen), targets[2]).beaten).map(added));
+  assert.deepEqual([...winning], [5]);
+  const late = judge(sentenceOf('dogs', ['by the gate', 'with muddy paws']), targets[2]);
+  assert.ok(late.window < .55 && late.rnn < targets[2].need);
 });
 
 test('strokes map to stars with par earning three', () => {
-  assert.equal(parTotal, 13);
-  assert.deepEqual([13, 14, 15, 16, 19, 20].map(rnnStars), [3, 2, 2, 1, 1, 0]);
+  assert.equal(parTotal, 11);
+  assert.deepEqual([11, 12, 13, 14, 17, 18].map(rnnStars), [3, 2, 2, 1, 1, 0]);
 });

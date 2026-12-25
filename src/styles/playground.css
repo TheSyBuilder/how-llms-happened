@@ -57,6 +57,8 @@
 .game-dock b { margin-inline-start:5px; }
 .game-dock .dock-next-label::after { content:": "; }
 :lang(zh-CN) .game-dock .dock-next-label::after { content:"："; }
+/* A name such as GPT-4 stays on one line. */
+.model-name { white-space:nowrap; }
 /* Arrows that point along the reading direction turn around in Arabic. */
 .dir-arrow { display:inline-block; }
 [dir=rtl] .dir-arrow { transform:scaleX(-1); }
@@ -65,8 +67,6 @@
  .chapter-nav { gap:0; } .chapter-nav a { font-size:12px; padding:12px 10px; } .game-dock { padding-inline:16px; margin-inline:20px; } .game-dock { gap:8px; } .game-dock a { max-width:none; padding:0 12px; } .game-dock .dock-full { display:none; } .game-dock .dock-short { display:inline; } .game-dock button { font-size:13px; }
  .chapter-page[data-view=play] .chapter-hook { font-size:16px; } .chapter-page[data-view=play] .story-width { padding-inline:16px; }
 }
-.toy-method { margin-top:18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
-.toy-method summary { cursor:pointer; min-height:44px; padding-block:12px; }
 .chapter-nav a:nth-child(2) { border-bottom:0; }
 .chapter-page[data-view=play] #play > p { display:none; }
 .chapter-page[data-view=play] #play astro-island > div { box-shadow:none; border:0; border-radius:0; padding:0; background:transparent; }
@@ -75,8 +75,6 @@
 .switcher-list { overflow:auto; min-height:0; overscroll-behavior:contain; }
 .chapter-nav .nav-paper { margin-inline-start:auto; font-size:12px; }
 @media(max-width:380px) { .chapter-nav a { padding-inline:7px; font-size:11px; } .chapter-nav .nav-paper { font-size:11px; } }
-
-.toy-method { font-size:14px; }
 
 /* Language navigation and scripts with different reading directions. */
 /* Header: one row at every width; every control is a 44 px target. */
@@ -112,6 +110,8 @@
  .site-nav > .nav-experiments { margin-inline-end:4px; box-shadow:3px 3px 0 var(--ink); }
  .language-links { display:none; } .language-menu { display:block; }
 }
+/* Between the phone header and the full one there is no room for the timeline link; the chapter bar has its own. */
+@media(min-width:721px) and (max-width:920px) { .site-nav > .nav-timeline,.nav-experiments kbd,.site-nav > .repo-link span { display:none; } }
 @media(max-width:480px) { .site-header .brand strong { display:none; } }
 @media(max-width:350px) { .site-nav > .repo-link { display:none; } }
 @media(prefers-reduced-motion:reduce) { .site-nav > .nav-experiments { transition:none; } }
@@ -126,10 +126,7 @@ html[dir=rtl] svg text {font-family:Tahoma,Arial,sans-serif;}
  :lang(ar) .chapter-hero h1 {font-size:32px;line-height:1.4;}
 }
 /* Preserve the order of original-language examples and mathematical flows inside RTL pages. */
-html[dir=rtl] :is(.tokens,.token-picker,.weight-grid) {direction:ltr;unicode-bidi:isolate;}
 html[dir=rtl] output {unicode-bidi:plaintext;}
-html[dir=rtl] :is(.range-ends) {direction:ltr;}
-html[dir=rtl] :is(.range-ends)>* {direction:rtl;}
 html[dir=rtl] :is(.game-dock button>span) {direction:ltr;unicode-bidi:isolate;}
 html[dir=rtl] #letter-text {direction:ltr;unicode-bidi:isolate;}
 
@@ -138,7 +135,7 @@ html[dir=rtl] #letter-text {direction:ltr;unicode-bidi:isolate;}
 .chapter-brief-top { display:flex; align-items:center; gap:12px; min-height:44px; }
 .chapter-brief-source { min-width:0; font-size:14px; line-height:1.5; color:var(--muted); }
 .chapter-brief-copy { margin-block:8px; }
-.chapter-brief-instruction { margin-block:8px 0; }
+.chapter-brief-instruction { margin-block:8px; }
 .chapter-brief-label { font-size:14px; font-weight:600; color:var(--deep); margin-inline-end:.45em; }
 .chapter-brief-label::after { content:":"; }
 :lang(zh-CN) .chapter-brief-label::after { content:"："; }

@@ -1,131 +1,84 @@
 import '../i18n/preact';
 import '../styles/games/now.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import GoalBar from './game/GoalBar';
+import { usePart } from './game/usePart';
 import ResultCard, { type GameResult } from './game/ResultCard';
+import PaperBars from './PaperBars';
 import { markPlayed } from '../lib/progress';
+import { answer, CAPACITY, memoryDetail, memoryStars, noteUnits, published, QUESTIONS, rounds, store, type Bits, type Reply } from './now-memory';
 
-export const deliveryNotes = [
-  'Deliver to Pine Studio.',
-  'Arrive within 7 minutes.',
-  'Start at Harbor. Pick a route.',
-] as const;
-export type Stop = 'gate' | 'market' | 'dock';
-export const deliveryRoutes = [
-  { id: 'gate', via: 'gate', label: 'Harbor → Gate → Studio', minutes: 4, destination: 'studio', points: '55,140 235,50 415,140' },
-  { id: 'museum', via: 'market', label: 'Harbor → Market → Museum', minutes: 5, destination: 'museum', points: '55,140 235,140 415,235' },
-  { id: 'market', via: 'market', label: 'Harbor → Market → Studio', minutes: 6, destination: 'studio', points: '55,140 235,140 415,140' },
-  { id: 'dock', via: 'dock', label: 'Harbor → Dock → Studio', minutes: 8, destination: 'studio', points: '55,140 235,235 415,140' },
-] as const;
-export const stopNames: Record<Stop, string> = { gate: 'Gate', market: 'Market', dock: 'Dock' };
-// Every world keeps a route open within 7 minutes; half of them close the Gate.
-export const worlds: Stop[][] = [['gate'], ['gate', 'dock'], ['market'], ['dock']];
-export const COST = { note: 1, lookup: 2, attempt: 1 } as const;
-export const WALLET = 24;
-type Setup = { notes: number; budget: number; lookup: boolean; closed: readonly Stop[] };
-
-// A tiny route planner with explicit information boundaries. No language model.
-export function planDelivery({ notes, budget, lookup, closed }: Setup) {
-  const received = deliveryNotes.slice(-notes);
-  const hasAddress = received.includes(deliveryNotes[0]);
-  const checks: { route: typeof deliveryRoutes[number]; reason: string; accepted: boolean }[] = [];
-  if (!hasAddress) return { received, checks, chosen: undefined, state: 'missing', title: 'Address missing.', detail: 'The address was not sent. Extra attempts cannot recover it.' };
-  for (const route of deliveryRoutes.slice(0, budget)) {
-    const reason = lookup && closed.includes(route.via) ? `${stopNames[route.via]} is closed`
-      : route.destination !== 'studio' ? 'Wrong destination'
-      : route.minutes > 7 ? 'Too late' : 'Fits the known information';
-    checks.push({ route, reason, accepted: reason === 'Fits the known information' });
-    if (checks.at(-1)!.accepted) break;
-  }
-  const chosen = checks.find(check => check.accepted)?.route;
-  if (!chosen) return { received, checks, chosen, state: 'budget', title: 'No route found yet.', detail: 'The checked routes failed. Another candidate may work.' };
-  if (closed.includes(chosen.via)) return { received, checks, chosen, state: 'blocked', title: `Old map. Closed ${stopNames[chosen.via]}.`, detail: 'This route fits the old map but fails on the ground. Fetch the road status.' };
-  return { received, checks, chosen, state: 'delivered', title: `Delivered in ${chosen.minutes} minutes.`, detail: lookup ? 'The address, current road status and enough attempts came together.' : 'The old map happened to be right this time.' };
-}
-
-export const runCost = ({ notes, budget, lookup }: Omit<Setup, 'closed'>) => notes * COST.note + budget * COST.attempt + (lookup ? COST.lookup : 0);
-// The cheapest single run that delivers in this world.
-export function cheapestRun(closed: readonly Stop[]) {
-  let best = Infinity;
-  for (const notes of [1, 2, 3]) for (const budget of [1, 2, 3, 4]) for (const lookup of [false, true])
-    if (planDelivery({ notes, budget, lookup, closed }).state === 'delivered') best = Math.min(best, runCost({ notes, budget, lookup }));
-  return best;
-}
-export const nowStars = (spent: number, cheapest: number, delivered: boolean): 0 | 1 | 2 | 3 => !delivered ? 0 : spent <= cheapest ? 3 : spent <= cheapest + 4 ? 2 : 1;
-export const pickWorld = (random = Math.random) => worlds[Math.floor(random() * worlds.length) % worlds.length]!;
-
-export function nowResult(spent: number, cheapest: number, delivered: boolean, runs: number): GameResult {
-  const stars = nowStars(spent, cheapest, delivered);
-  return {
-    slug: 'now',
-    headline: !delivered ? 'Out of credits. The parcel never arrived.' : spent <= cheapest ? `Delivered for ${spent} credits, the cheapest possible.` : `Delivered for ${spent} credits.`,
-    detail: !delivered ? `You spent all ${WALLET} credits.` : runs === 1 ? `The cheapest run in this town cost ${cheapest}. You needed 1 run.` : `The cheapest run in this town cost ${cheapest}. You needed ${runs} runs.`,
-    score: { value: spent, label: 'Credits spent' },
-    stars,
-    shareText: delivered ? `I got the parcel to Pine Studio for ${spent} credits and ${stars}/3 stars by giving the planner the right notes, tools and effort.` : 'I ran out of credits before the parcel arrived. Planning with the right notes, tools and effort is harder than it looks.',
-  };
-}
-
-const places: [number, number, string, Stop | null][] = [[55, 140, 'Harbor', null], [235, 50, 'Gate', 'gate'], [235, 140, 'Market', 'market'], [235, 235, 'Dock', 'dock'], [415, 140, 'Studio', null], [415, 235, 'Museum', null]];
+const allKept = (round: number) => rounds[round]!.messages.map(() => true);
+const intro = [
+  'It will be asked to book dinner. The bar holds two notes. Drop the rest.',
+  'A friend is looking after the flat and will ask about it. A model works through text in layers, one after another, and each layer keeps its own copy of every note.',
+  'A longer chat, and sharing is not enough now. Computers store numbers in bits, and fewer bits make a number rougher. Use fewer bits, or drop some notes.',
+];
+const guesses = ['10,000 tokens', '100,000 tokens', '1.1 million tokens'];
+const Look = ({ look, bits }: { look: number[]; bits: Bits }) => <svg class="now-look" viewBox="0 0 64 20" aria-hidden="true">{store(look, bits).map((v, i) => <rect key={i} x={i * 8 + 1} y={19 - (v + 1) * 8.5} width="6" height={(v + 1) * 8.5 + 1} />)}</svg>;
 
 export default function NowToy() {
-  const [closed, setClosed] = useState<Stop[]>(worlds[0]!);
-  const [notes, setNotes] = useState(2);
-  const [budget, setBudget] = useState(1);
-  const [lookup, setLookup] = useState(false);
-  const [spent, setSpent] = useState(0);
-  const [runs, setRuns] = useState(0);
-  const [last, setLast] = useState<ReturnType<typeof planDelivery> | null>(null);
-  const [result, setResult] = useState<GameResult | null>(null);
-  const played = useRef(false);
-  // Randomise after hydration so the server and the first client render agree.
-  useEffect(() => { setClosed(pickWorld()); }, []);
+  const [round, setRound] = useState(0);
+  const [kept, setKept] = useState(() => allKept(0));
+  const [shared, setShared] = useState(false);
+  const [bits, setBits] = useState<Bits>(8);
+  const [replies, setReplies] = useState<Reply[] | null>(null);
+  const [score, setScore] = useState(0);
+  const [guess, setGuess] = useState<string | null>(null);
+  const [last, setLast] = useState(false);
+  const [piece, setPiece] = useState<string | null>(null);
+  const [lost, setLost] = useState({ dropped: 0, blurred: 0 });
+  const played = useRef(false), root = useRef<HTMLDivElement>(null);
   const touch = () => { if (!played.current) { played.current = true; markPlayed('now'); } };
-  const cost = runCost({ notes, budget, lookup });
-  const left = WALLET - spent;
-  const send = () => {
-    touch();
-    const plan = planDelivery({ notes, budget, lookup, closed });
-    const total = spent + cost;
-    setSpent(total); setRuns(runs + 1); setLast(plan);
-    if (plan.state === 'delivered') setResult(nowResult(total, cheapestRun(closed), true, runs + 1));
-    // No run that could still deliver fits in the wallet: the game is over.
-    else if (WALLET - total < cheapestRun(closed)) setResult(nowResult(total, cheapestRun(closed), false, runs + 1));
+  const playing = round < rounds.length, current = rounds[Math.min(round, rounds.length - 1)]!;
+  usePart(root, playing ? round : last ? 'last' : 'real');
+  const each = noteUnits(shared, bits), count = kept.filter(Boolean).length, used = count * each, fits = used <= CAPACITY, span = Math.max(used, CAPACITY);
+  const toggle = (i: number) => { if (replies) return; touch(); setKept(now => now.map((k, j) => j === i ? !k : k)); };
+  const ask = () => { const got = answer(current, kept, bits); setReplies(got); setScore(score + got.filter(r => r.right).length);
+    setLost({ dropped: lost.dropped + got.filter(r => r.why === 'dropped').length, blurred: lost.blurred + got.filter(r => r.why === 'blurred').length }); };
+  const next = () => { const to = round + 1; setRound(to); setReplies(null); setShared(to >= 2); setBits(8); if (to < rounds.length) setKept(allKept(to)); };
+  const replay = () => { setRound(0); setKept(allKept(0)); setShared(false); setBits(8); setReplies(null); setScore(0); setGuess(null); setLast(false); setPiece(null); setLost({ dropped: 0, blurred: 0 }); };
+  const result: GameResult = {
+    slug: 'now', stars: memoryStars(score), score: { value: score, max: QUESTIONS, label: 'Answers' },
+    headline: `I fitted the chat in the memory bar and answered ${score} of ${QUESTIONS} questions.`,
+    detail: memoryDetail(lost.dropped, lost.blurred),
+    idea: 'What changed: in under three years, one gigabyte went from holding about 2,600 tokens to about 1.1 million. Sharing notes and storing them in 4 bits made the last step, about four times. The job is the same as in 1913: read what came before, and guess the next piece.',
+    shareText: `I fitted a long chat into a tiny memory and answered ${score} of ${QUESTIONS} questions about it.`,
   };
-  const restart = () => { setClosed(pickWorld()); setNotes(2); setBudget(1); setLookup(false); setSpent(0); setRuns(0); setLast(null); setResult(null); };
-  const blockedAt = last?.state === 'blocked' && last.chosen ? places.find(p => p[3] === last.chosen!.via) : undefined;
-  const closedNames = closed.map(stop => stopNames[stop]).join(', ');
-  return <div class="toy now-toy now-game">
-    <GoalBar goal="Get the parcel to Pine Studio for as few credits as possible. The planner sees only what you send it." status={`Runs: ${runs} · Credits left: ${left} / ${WALLET}`} score={{ value: spent, label: 'Spent' }} />
-    {result ? <ResultCard result={result} onReplay={restart} /> : <>
-      <div class="now-result" data-state={last?.state ?? 'ready'} role="status" aria-live="polite" aria-atomic="true">
-        <span>{last ? (last.state === 'delivered' ? 'Parcel arrived' : `Run ${runs} failed`) : 'Ready when you are'}</span>
-        <output data-testid="delivery-answer">{last ? last.title : `This run costs ${cost} credits.`}</output>
-        <p>{last ? last.detail : 'Set up the planner, then send it.'}</p>
+  const reply = (r: Reply) => r.why === 'right' ? 'Found the right note.' : r.why === 'dropped' ? 'You dropped the note this needed.' : 'At this size, two notes look the same. It took the wrong one.';
+  return <div class="now-game" ref={root}>
+    <GoalBar goal={playing ? 'Fit the chat in memory, then answer from what is left.' : last ? 'Finish the last word.' : 'Guess how far the real notes have shrunk.'} status={playing ? `Round ${round + 1} / ${rounds.length}` : piece ? 'Done' : last ? 'One last guess' : 'The real numbers'} score={{ value: score, max: QUESTIONS, label: 'Answers' }} />
+    {playing && <>
+      <p class="now-say">{intro[round]}</p>
+      <div class="now-memory">
+        <p class="now-count"><span>Memory used</span> <b class={fits ? '' : 'is-over'} dir="ltr">{`${used} / ${CAPACITY}`}</b> <span>{fits ? 'It fits.' : 'Too big.'}</span></p>
+        <div class="now-bar" aria-hidden="true"><i class="now-room" style={{ inlineSize: `${CAPACITY / span * 100}%` }} />{kept.map((k, i) => k && <span key={i} class={(kept.slice(0, i).filter(Boolean).length + 1) * each > CAPACITY ? 'is-out' : ''} style={{ inlineSize: `${each / span * 100}%` }}>{shared ? null : <><i /><i /><i /></>}</span>)}</div>
       </div>
-      <div class="now-controls">
-        <label class="now-range">Notes to send <output>{notes} / 3</output><input type="range" min="1" max="3" value={notes} aria-valuetext={`${notes} of 3 notes; ${notes === 3 ? 'address included' : 'address missing'}`} onInput={e => { touch(); setNotes(+e.currentTarget.value); }} /><small>1 credit each</small></label>
-        <label class="now-range">Routes to try <output>{budget} / 4</output><input type="range" min="1" max="4" value={budget} onInput={e => { touch(); setBudget(+e.currentTarget.value); }} /><small>1 credit each</small></label>
-      </div>
-      <ol class="now-notes" aria-label="Notes reaching the planner">{deliveryNotes.map((note, i) => <li class={i >= 3 - notes ? 'note-received' : 'note-missing'}><span>{i >= 3 - notes ? 'Sent' : 'Not sent'}</span>{note}</li>)}</ol>
-      <label class="now-tool"><input type="checkbox" checked={lookup} onChange={e => { touch(); setLookup(e.currentTarget.checked); }} /><span>Fetch road status<small>Give the planner a tool · 2 credits</small></span></label>
-      <div class="now-observation" data-testid="gate-observation">{lookup ? `Tool returns: closed today: ${closedNames}.` : 'No lookup. The planner’s old map says every road is open.'}</div>
-      <figure class="now-map">
-        <svg viewBox="0 0 470 280" role="img" aria-label={`Delivery map. Closed today: ${closedNames}. ${last?.chosen ? `Last route: ${last.chosen.label}.` : 'No route sent yet.'}`}>
-          <g class="now-roads"><path d="M55 140L235 50L415 140M55 140H415M235 140L415 235M55 140L235 235L415 140" /></g>
-          {last?.chosen && <polyline class="now-chosen-road" points={last.chosen.points} />}
-          {places.map(([x, y, label, stop]) => <g><circle cx={x} cy={y} r="10" class={stop && closed.includes(stop) ? 'now-gate-closed' : ''} /><text x={x} y={y + (label === 'Gate' ? -22 : 33)} text-anchor="middle">{label}</text></g>)}
-          {places.filter(p => p[3] && closed.includes(p[3])).map(([x, y]) => <path class="now-barrier" d={`M${x - 9} ${y - 9}L${x + 9} ${y + 9}M${x - 9} ${y + 9}L${x + 9} ${y - 9}`} />)}
-          {last?.chosen && <circle class="now-parcel" r="6" cx={blockedAt ? blockedAt[0] : 415} cy={blockedAt ? blockedAt[1] : 140} />}
-        </svg>
-        <figcaption>You see today’s closed roads. The planner sees only the sent notes and the tool result.</figcaption>
-      </figure>
-      <div class="now-send">
-        <button type="button" class="game-btn is-primary" disabled={cost > left} onClick={send}>{`Send the planner · ${cost} credits`}</button>
-        <button type="button" class="game-btn" onClick={restart}>New town</button>
-      </div>
-      {last && <details class="toy-method now-attempts"><summary>Inside the last run <span>{last.checks.length === 1 ? '1 route check' : `${last.checks.length} route checks`}</span></summary>{last.checks.length > 0 ? <ol>{last.checks.map(check => <li><span>{check.route.label} · {check.route.minutes} min</span><strong>{check.reason}</strong></li>)}</ol> : <p>No route is checked without an address.</p>}</details>}
+      {round === 1 && <div class="now-switch" role="group" aria-label="Copies of each note">{[false, true].map(s => <button type="button" key={String(s)} class="game-btn" aria-pressed={shared === s} disabled={!!replies} onClick={() => { touch(); setShared(s); }}>{s ? 'Layers share one copy' : 'One copy in each layer'}</button>)}</div>}
+      {round === 1 && <p class="now-hint now-cost">{shared ? 'One copy now serves all four layers, so no layer can keep notes its own way. A real model has to be trained to work like this.' : 'Four layers, so four copies of every note.'}</p>}
+      {round === 2 && <div class="now-switch" role="group" aria-label="Bits for each number">{([8, 4, 2] as Bits[]).map(b => <button type="button" key={b} class="game-btn" aria-pressed={bits === b} disabled={!!replies} onClick={() => { touch(); setBits(b); }}>{`${b} bits`}</button>)}</div>}
+      {!replies ? <button type="button" class="game-btn is-primary now-ask" disabled={!fits || count === 0} onClick={() => { touch(); ask(); }}>Ask the questions</button>
+        : <div class="now-replies" aria-live="polite"><ul>{replies.map((r, i) => <li key={i} class={r.right ? 'is-right' : 'is-wrong'}><strong>{r.question}</strong><span>{r.found === null ? 'No note left to look at.' : `“${current.messages[r.found]!.text}”`}</span><em>{reply(r)}</em></li>)}</ul>
+          <button type="button" class="game-btn is-primary" onClick={next}>{round + 1 < rounds.length ? 'Next round' : 'See the real numbers'}</button></div>}
+      <p class="now-hint" id="now-notes">{replies ? 'What the model kept' : 'The chat. The small bars are the numbers the model stores for each message.'}</p>
+      <ul class="now-notes" aria-labelledby="now-notes">{current.messages.map((message, i) => <li key={`${round}-${i}`}><button type="button" aria-pressed={kept[i]} aria-disabled={!!replies} onClick={() => toggle(i)}><span>{message.text}</span>{kept[i] ? <Look look={message.look} bits={bits} /> : <small>Dropped</small>}</button></li>)}</ul>
     </>}
-    <p class="toy-note">A rule-based planner with invented credits, not a language model or a real price list.</p>
+    {!playing && !last && <>
+      <div class="now-real"><p class="now-say">In November 2023, one gigabyte held DeepSeek-V1’s notes on about 2,600 tokens. How many tokens fit for V4.1-Flash, in September 2026?</p>
+        <div class="game-choices" role="group" aria-label="Your guess">{guesses.map((g, i) => <button type="button" key={g} disabled={!!guess} class={guess ? i === 2 ? 'is-right' : g === guess ? 'is-wrong' : '' : ''} onClick={() => setGuess(g)}>{g}</button>)}</div></div>
+      {guess && <>
+        <p class="now-say">{guess === guesses[2] ? 'Yes. About 1.1 million.' : 'More than that. About 1.1 million.'}</p>
+        <PaperBars title="Notes kept for each token read, in bytes" max={published[0]!.bytes} rows={published.map((p, i) => ({ label: `${p.model}, ${p.when}`, value: p.bytes, text: p.bytes.toLocaleString('en-US'), strong: i === 3 }))} note="DeepSeek-V4.1-Flash report, Figure 1(b). This counts the main store of notes, which the report calls the global cache. The latest step came from sharing notes between layers and storing them in 4 bits. On this scale its bar is too thin to see." />
+        <button type="button" class="game-btn is-primary now-ask" onClick={() => setLast(true)}>One last guess</button>
+      </>}
+    </>}
+    {last && <>
+        <div class="now-last"><p class="now-say">One last guess. This timeline began in 1913. Finish the word.</p>
+          <p class="now-word">It began with a guess about the next let<b>{piece ?? '…'}</b></p>
+          {!piece ? <div class="game-choices" role="group" aria-label="Next piece">{['tuce', 'ter', 'down'].map(p => <button type="button" key={p} onClick={() => setPiece(p)}>{p}</button>)}</div>
+            : <p>{piece === 'ter' ? 'You read what came before and picked the likely next piece. Markov’s counts did that with letters in 1913. This machine does it with tokens, one after another.' : 'It fits the letters, and the sentence makes it unlikely. Weighing that is the whole job. Markov’s counts did it with letters in 1913. This machine does it with tokens.'}</p>}</div>
+      {piece && <ResultCard result={result} onReplay={replay} />}
+    </>}
+    <p class="toy-note">The chat, the bar and the numbers in each note are invented. The rounding and the matching run here. A real model is trained to share its notes; you can’t just switch it on.</p>
   </div>;
 }

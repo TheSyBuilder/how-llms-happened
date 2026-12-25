@@ -29,7 +29,19 @@ export function scoreRun(history:readonly Press[]):{hits:number;total:number;rat
  const hits=marks.filter(Boolean).length;
  return {hits,total:history.length,rate:history.length?hits/history.length:0,marks};
 }
-export function letterStars(rate:number):0|1|2|3 {return rate<=.55?3:rate<=.62?2:rate<=.70?1:0;}
+/** A run with an easy pattern, for a player whose own run had none the counter could use. */
+export const patternRun:Press[]=Array.from({length:ROUNDS},(_,i)=>i%3===2?'B':'A');
+// A counter that cannot see a fair coin's next flip is right half the time, so the coin's score is a binomial(30, ½).
+// 10 to 20 holds 95.7% of coin runs; 21 or more turns up in 2.1% of them.
+export const COIN_LOW=10,COIN_HIGH=20;
+export function coinChance(from:number,to:number,n=ROUNDS):number {
+ let ways=1,sum=0;
+ for(let k=0;k<=n;k++){if(k>=from&&k<=to)sum+=ways;ways=ways*(n-k)/(k+1);}
+ return sum/2**n;
+}
+export type Reading='read'|'chance'|'dodged';
+export const readingOf=(hits:number):Reading=>hits>COIN_HIGH?'read':hits<COIN_LOW?'dodged':'chance';
+export function letterStars(hits:number):0|1|2|3 {return hits<=COIN_HIGH?3:hits<=22?2:hits<=25?1:0;}
 // Layouts that type another script (Arabic ش) report the physical letter in e.code. Latin layouts keep e.key.
 export function shortcutLetter(key:string,code=''):string {
  return /^[^\x00-\x7f]+$/u.test(key)&&/^Key[A-Z]$/.test(code)?code.charAt(3).toLowerCase():key.toLowerCase();

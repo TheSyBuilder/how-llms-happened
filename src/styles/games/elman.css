@@ -1,36 +1,66 @@
-/* elman: "How long does a clue last?" */
+/* elman: one number in a loop, then a letter reader's mistakes. */
 .elman-game { margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
-.elman-setup { margin:0 0 14px; font-size:16px; }
-.elman-setup b { font-family:var(--display); }
-.elman-words { display:grid; grid-template-columns:repeat(auto-fill, minmax(58px, 1fr)); gap:6px; margin:0 0 14px; padding:0; list-style:none; }
-.elman-words li { display:grid; grid-template-rows:auto 40px; gap:4px; padding:6px 4px 4px; background:var(--paper); border:2px solid var(--line); border-radius:8px; text-align:center; }
-.elman-words li span { overflow:hidden; font:600 14px/1.2 var(--display); text-overflow:ellipsis; white-space:nowrap; }
-.elman-words li i { align-self:end; justify-self:center; display:block; inline-size:60%; block-size:calc(clamp(0, var(--value, 0), 1) * 100%); background:var(--muted); border-radius:3px 3px 0 0; transition:block-size 200ms ease; }
-.elman-words li.is-clue { background:var(--accent); color:var(--on-accent, var(--ink)); border-color:var(--ink); }
-.elman-words li.is-clue i { background:var(--on-accent, var(--ink)); }
-.elman-words li.is-kept { border-color:var(--ink); }
-.elman-words li.is-kept i { background:var(--good, var(--deep)); }
-.elman-words li.is-lost { border-style:dashed; }
-.elman-words li.is-lost i { background:var(--bad, var(--muted)); }
-.elman-words li.is-unread span { color:var(--muted); }
-.elman-game .game-meter-track { position:relative; }
-/* The 60% line: the meter runs from a 50% coin flip to 100%, so 60% sits a fifth of the way along. */
-.elman-game .game-meter-track::after { content:''; position:absolute; inset-block:0; inset-inline-start:20%; inline-size:2px; background:var(--ink); }
-.elman-line { margin:6px 0 14px; color:var(--muted); font-size:14px; }
-.elman-bet { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
-.elman-bet-label { flex:1 1 100%; font:700 15px/1.3 var(--display); }
-.elman-stepper { display:inline-flex; align-items:center; gap:8px; }
-.elman-stepper .game-btn { inline-size:52px; padding:0; font-size:24px; }
-.elman-stepper output { min-inline-size:2.2ch; font:700 34px/1 var(--display); font-variant-numeric:tabular-nums; text-align:center; }
-.elman-verdict { min-block-size:1.3em; margin:14px 0 10px; font:700 clamp(19px, 4.5vw, 24px)/1.3 var(--display); }
-.elman-verdict:empty { min-block-size:0; margin:0; }
+.elman-stage { display:grid; gap:10px 24px; align-items:start; }
+/* On a phone the button sits right under the loop it moves, so both are on the first screen. */
+@media (max-width:640px) { .elman-side { display:flex; flex-direction:column; align-items:stretch; } .elman-side > .game-btn { align-self:flex-start; } .elman-read { order:-1; margin-block-end:12px; } }
+.elman-setup { margin:0 0 12px; font-size:16px; line-height:1.45; }
+.elman-loop { display:block; inline-size:100%; max-inline-size:430px; margin-inline:auto; }
+.elman-loop text { fill:var(--ink); font:600 12.5px var(--body); }
+.elman-loop .is-word { font:700 17px var(--display); }
+.elman-loop .is-number { font:700 21px var(--display); font-variant-numeric:tabular-nums; }
+.elman-loop .is-on { fill:var(--on-accent); }
+.elman-box rect { fill:var(--paper); stroke:var(--ink); stroke-width:2; }
+.elman-box .is-state { fill:var(--era-memory); }
+.elman-wire { fill:none; stroke:var(--ink); stroke-width:2; transition:stroke-width 200ms ease; }
+.elman-wire.is-copy { stroke-dasharray:6 4; }
+.elman-head { fill:var(--ink); }
+.elman-tip { fill:none; stroke:var(--ink); stroke-width:2; }
+.elman-gauge { fill:var(--surface); stroke:var(--ink); stroke-width:1.5; }
+.elman-level { fill:var(--deep); }
+.elman-zero { stroke:var(--ink); stroke-width:1.5; }
+.elman-words { display:grid; grid-template-columns:repeat(auto-fill, minmax(56px, 1fr)); gap:6px; margin:0 0 8px; padding:0; list-style:none; }
+.elman-words li > * { position:relative; display:grid; grid-template-rows:40px auto auto; justify-items:center; inline-size:100%; padding:4px 2px; background:var(--paper); color:var(--ink); border:2px solid var(--line); border-radius:8px; text-align:center; }
+.elman-words span { grid-row:2; max-inline-size:100%; font:600 14px/1.25 var(--display); }
+.elman-words small { grid-row:3; color:var(--muted); font-size:12px; line-height:1.2; font-variant-numeric:tabular-nums; }
+/* The line sits 32px down: water grows up from it and cash grows down. */
+.elman-words li > *::before { content:''; position:absolute; inset-inline:12%; inset-block-start:32px; border-block-start:1px solid currentColor; opacity:.5; }
+.elman-words i { position:absolute; inset-inline:20%; inset-block-end:calc(100% - 32px); block-size:calc(var(--h) * 28px); background:var(--muted); border-radius:3px 3px 0 0; transition:block-size 160ms ease; }
+.elman-words i.is-cash { inset-block:33px auto; border-radius:0 0 3px 3px; }
+.elman-words .is-kept > * { border-color:var(--ink); }
+.elman-words .is-kept i { background:var(--good); }
+.elman-words .is-lost > * { border-style:dashed; border-color:var(--bad); }
+.elman-words .is-lost i { background:var(--bad); }
+.elman-words .is-clue > * { border-color:var(--ink); background:var(--era-memory); color:var(--on-accent); }
+.elman-words .is-clue :is(small, i) { color:var(--on-accent); }
+.elman-words .is-clue i { background:var(--on-accent); }
+.elman-words .is-bet > * { box-shadow:0 0 0 3px var(--ink); }
+.elman-words button { border-color:var(--ink); font:inherit; cursor:pointer; touch-action:manipulation; }
+.elman-words button:hover { background:var(--accent); color:var(--on-accent); }
+.elman-words button:hover small { color:inherit; }
+.elman-words button:focus-visible, .elman-letters button:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
+.elman-line { margin:10px 0; color:var(--muted); font-size:14px; line-height:1.45; }
+.elman-prompt { margin:0 0 8px; font:700 17px/1.35 var(--display); }
+.elman-ask { display:flex; flex-wrap:wrap; gap:8px; }
+.elman-ask .elman-prompt { flex:1 1 100%; }
+.elman-side [role=status] p { margin:0 0 10px; }
+.elman-side .elman-verdict { font:700 clamp(19px, 4.5vw, 24px)/1.3 var(--display); }
+.elman-letters { display:grid; grid-template-columns:repeat(18, minmax(0, 1fr)); gap:8px 0; margin-block:0 10px; }
+.elman-letter { position:relative; display:grid; grid-template-rows:64px auto; justify-items:center; min-inline-size:0; padding:2px 0 4px; background:none; color:var(--ink); border:0; border-block-end:2px solid var(--ink); border-inline-start:3px solid transparent; font:inherit; }
+button.elman-letter { cursor:pointer; touch-action:manipulation; }
+button.elman-letter:hover { background:var(--paper); }
+.elman-letter i { align-self:end; inline-size:62%; block-size:calc(var(--h) * 100%); background:var(--era-memory); border:2px solid var(--ink); border-block-end:0; border-radius:3px 3px 0 0; transition:block-size 200ms ease; }
+.elman-letter span { font:700 19px/1.4 var(--display); }
+.elman-letter.is-cut { border-inline-start-color:var(--ink); }
+.elman-letter.is-cut i { background:var(--ink); }
+.elman-letter.is-hit span { background:var(--good); color:var(--surface); padding-inline:5px; border-radius:4px; }
+.elman-letter.is-false { border-inline-start:3px dashed var(--bad); }
+.elman-letter.is-false i { background:none; border-style:dashed; border-color:var(--bad); }
+.elman-letter.is-false span { color:var(--bad); text-decoration:line-through; }
+.elman-letter.is-missed span { outline:2px dashed var(--bad); padding-inline:4px; border-radius:4px; }
+.elman-found { font:700 clamp(17px, 4.4vw, 22px)/1.4 var(--display); }
+.elman-game p + .game-btn { margin-block-start:4px; }
 .elman-game .result-card { margin-block:0 16px; }
-@media (prefers-reduced-motion:reduce) { .elman-words li i { transition:none; } }
-
-@media (min-width:1000px) {
- .chapter-page[data-view=play] .elman-setup { margin-block-end:8px; }
- .chapter-page[data-view=play] .elman-words { margin-block-end:8px; }
- .chapter-page[data-view=play] .elman-words li { grid-template-rows:auto 16px; }
- .chapter-page[data-view=play] .elman-line { margin-block:4px 8px; }
- .chapter-page[data-view=play] .elman-bet-label { flex:1 1 240px; }
-}
+@media (min-width:760px) { .elman-stage { grid-template-columns:minmax(300px, 5fr) minmax(0, 6fr); } }
+@media (max-width:640px) { .elman-letters { grid-template-columns:repeat(9, minmax(0, 1fr)); } .elman-letter { grid-template-rows:48px auto; } }
+@media (max-width:380px) { .elman-letters { grid-template-columns:repeat(7, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion:reduce) { .elman-words i, .elman-letter i, .elman-wire { transition:none; } }

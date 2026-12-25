@@ -1,88 +1,56 @@
 import '../../i18n/preact';
 import '../../styles/games/tools-and-agents.css';
-import {useState} from 'preact/hooks';
+import {useLayoutEffect,useRef,useState} from 'preact/hooks';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
-import {usePlayed} from './played';
+import PaperBars from '../PaperBars';
+import {reducedMotion,usePlayed} from './played';
+import {actOnly,actOnlyUsd,agentDetail,agentStars,correctUsd,MAX_STEPS,moves,shuffled,start,type Entry,type Move} from './agent-sim';
 
-export const PRICE=4300,RATE=150,SERVICE=1.1,MAX_CALLS=6;
-export type Tool='search'|'calculator'|'converter';
-export type Call={tool:Tool;input:string;output:string};
-export type Agent={sets:number;calls:Call[];knowsPrice:boolean;yen:number[];usd:number[]};
-export type Option={input:string;note?:string;output:string;effect:{price?:boolean;yen?:number;usd?:number}};
-const yenText=(n:number)=>`¥${n.toLocaleString('en-US')}`;
-export const correctYen=(sets:number)=>Math.round(sets*PRICE*SERVICE);
-export const toUsd=(yen:number)=>Math.round(yen/RATE*100)/100;
-export const correctUsd=(sets:number)=>toUsd(correctYen(sets));
-// The no-tools model guesses a price and an exchange rate, then answers with confidence.
-export const noToolsAnswer=(sets:number)=>Math.round(sets*3500*SERVICE/148*100)/100;
-export const newAgent=(sets:number):Agent=>({sets,calls:[],knowsPrice:false,yen:[],usd:[]});
-export function toolOptions(agent:Agent,tool:Tool):Option[]{
- if(tool==='search')return [
-  {input:'Sushi Kanda omakase price',output:'Sushi Kanda menu: omakase set ¥4,300.',effect:{price:true}},
-  {input:'yen to dollar rate',output:'About ¥150 to the dollar. The converter already uses this rate.',effect:{}},
-  {input:'best sushi in Tokyo',output:'Ten lists of sushi bars. No prices.',effect:{}}
- ];
- const q=agent.sets;
- if(tool==='calculator')return agent.knowsPrice?[
-  {input:`${q} × ¥4,300 × 1.10`,output:yenText(correctYen(q)),effect:{yen:correctYen(q)}},
-  {input:`${q} × ¥4,300 + 10`,output:yenText(q*PRICE+10),effect:{yen:q*PRICE+10}},
-  {input:'¥4,300 × 1.10',output:yenText(Math.round(PRICE*SERVICE)),effect:{yen:Math.round(PRICE*SERVICE)}}
- ]:[{input:`${q} × ¥3,500 × 1.10`,note:'Guessed price',output:yenText(Math.round(q*3500*SERVICE)),effect:{yen:Math.round(q*3500*SERVICE)}}];
- const amounts=[...new Set([...agent.yen,...(agent.knowsPrice?[PRICE]:[])])];
- return amounts.map(yen=>({input:`${yenText(yen)} → USD`,output:`$${toUsd(yen).toFixed(2)}`,effect:{usd:toUsd(yen)}}));
-}
-export function callTool(agent:Agent,tool:Tool,option:Option):Agent{
- if(agent.calls.length>=MAX_CALLS)return agent;
- const {price,yen,usd}=option.effect;
- return {...agent,calls:[...agent.calls,{tool,input:option.input,output:option.output}],knowsPrice:agent.knowsPrice||!!price,
-  yen:yen===undefined||agent.yen.includes(yen)?agent.yen:[...agent.yen,yen],usd:usd===undefined||agent.usd.includes(usd)?agent.usd:[...agent.usd,usd]};
-}
-export const agentStars=(calls:number,correct:boolean):0|1|2|3=>!correct?0:calls<=3?3:calls===4?2:1;
-const tools:{id:Tool;label:string}[]=[{id:'search',label:'Search'},{id:'calculator',label:'Calculator'},{id:'converter',label:'Converter'}];
-// The first puzzle is fixed so the server and the first client render agree; Play again picks 2, 3 or 4 sets at random.
+// The first bill is fixed so the server and the first client render agree; Play again picks 2, 3 or 4 sets at random.
 const FIRST_SETS=3,randomSets=()=>2+Math.floor(Math.random()*3);
-
+function Trace({entries,label}:{entries:Entry[];label:string}){
+ return <ol class="agent-trace" aria-label={label}>{entries.map((entry,i)=><li key={i}>
+  {entry.thought&&<p class="agent-thought"><span class="agent-label">Thought</span> <span>{entry.thought}</span></p>}
+  <p><span class="agent-label">Action</span> <code dir="ltr">{entry.action}</code></p>
+  <p class={entry.seen.startsWith('Not accepted')?'agent-seen is-no':'agent-seen'}><span class="agent-label">Result</span> <span>{entry.seen}</span></p>
+ </li>)}</ol>;
+}
+const Earlier=({entries,label}:{entries:Entry[];label:string})=><details class="agent-earlier"><summary>{entries.length===1?'Show 1 earlier step':`Show ${entries.length} earlier steps`}</summary><Trace entries={entries} label={label}/></details>;
 export default function ToolsAndAgents(){
  const touch=usePlayed('tools-and-agents');
- const [agent,setAgent]=useState(()=>newAgent(FIRST_SETS));const [tool,setTool]=useState<Tool|'answer'|null>(null);
- const [result,setResult]=useState<GameResult|null>(null);
- const q=agent.sets,guess=noToolsAnswer(q),out=agent.calls.length>=MAX_CALLS;
- const finish=(answer:number|null,a:Agent=agent)=>{
-  const right=correctUsd(a.sets),noTools=noToolsAnswer(a.sets),n=a.calls.length;
-  const correct=answer!==null&&Math.abs(answer-right)<.005;
-  setResult({slug:'tools-and-agents',stars:agentStars(n,correct),score:{value:n,max:MAX_CALLS,label:'Tool calls'},
-   headline:correct?`I solved it in ${n} tool calls: $${right.toFixed(2)}. The no-tools model said $${noTools.toFixed(2)}.`:answer===null?`I ran out of steps. The no-tools model said $${noTools.toFixed(2)}, also wrong.`:`I answered $${answer.toFixed(2)}. The right answer was $${right.toFixed(2)}.`,
-   detail:'The no-tools model guessed a price of ¥3,500 instead of looking it up. The fewest calls is 3: search, calculate, convert.',
-   shareText:correct?`I played the AI agent: right answer in ${n} tool calls, while the no-tools model was confidently wrong.`:'I played the AI agent and got the bill wrong. Tools only help with the right inputs.'});
- };
- const use=(option:Option)=>{
-  if(tool==='answer'||tool===null)return;touch();
-  const next=callTool(agent,tool,option);setAgent(next);setTool(null);
-  if(next.calls.length>=MAX_CALLS&&next.usd.length===0)finish(null,next);
- };
- const replay=()=>{setAgent(newAgent(randomSets()));setTool(null);setResult(null);};
- const options=tool&&tool!=='answer'?toolOptions(agent,tool):[];
+ const [state,setState]=useState(()=>start(FIRST_SETS));const [trace,setTrace]=useState<Entry[]>([]);
+ const [solved,setSolved]=useState(false);const choices=useRef<HTMLDivElement>(null);
+ const steps=trace.length,over=solved||steps>=MAX_STEPS,sets=state.sets,rival=actOnly(sets),right=correctUsd(sets).toFixed(2),bare=actOnlyUsd(sets).toFixed(2);
+ useLayoutEffect(()=>{if(steps&&!over)choices.current?.scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});},[steps,over]);
+ const take=(move:Move)=>{if(over)return;touch();setTrace([...trace,{thought:move.thought,action:move.action,seen:move.seen}]);setState(move.next);if(move.done)setSolved(true);};
+ const replay=()=>{setState(start(randomSets()));setTrace([]);setSolved(false);};
+ const result:GameResult={slug:'tools-and-agents',stars:agentStars(steps,solved),score:{value:steps,max:MAX_STEPS,label:'Steps'},
+  headline:solved?`I got the bill right in ${steps} steps: $${right}.`:`Ten steps, and still no accepted answer.`,
+  detail:over?agentDetail(trace,solved):'',
+  idea:'What the paper changed: a model could write a thought, use a tool, read the result and think again. The thoughts keep track of what is still missing.',
+  shareText:solved?`I did an AI agent’s thinking for it and got the bill right in ${steps} steps. The run without thoughts got it wrong.`:'I did an AI agent’s thinking for it and ran out of steps. Can you get the bill right?'};
  return <div class="later-game agent-game">
-  <GoalBar goal="You are the agent. Work out the bill in US dollars with as few tool calls as you can." status={result?"Done":`${MAX_CALLS-agent.calls.length} calls left`} score={{value:agent.calls.length,max:MAX_CALLS,label:'Tool calls'}}/>
-  {result?<ResultCard result={result} onReplay={replay}/>:<>
-   <div class="agent-task">
-    <div class="agent-receipt"><span class="agent-label">Task</span>
-     <p>{`Dinner at Sushi Kanda in Tokyo: ${q} omakase sets plus a 10% service charge. What do you pay in US dollars?`}</p>
-     <p class="agent-small">The receipt does not print the set price.</p></div>
-    <div class="agent-rival"><span class="agent-label">No-tools model</span><p>{`“That comes to $${guess.toFixed(2)}.”`}</p><p class="agent-small">Instant and confident. Is it right?</p></div>
-   </div>
-   <div class="agent-tools" role="group" aria-label="Tools">
-    {tools.map(item=><button type="button" class="game-btn" aria-pressed={tool===item.id} disabled={out} onClick={()=>{touch();setTool(tool===item.id?null:item.id);}}>{item.label}</button>)}
-    <button type="button" class="game-btn is-primary" aria-pressed={tool==='answer'} onClick={()=>{touch();setTool(tool==='answer'?null:'answer');}}>Answer</button>
-   </div>
-   {tool&&tool!=='answer'&&(options.length?<div class="game-choices agent-options" role="group" aria-label="Tool input">{options.map(o=><button type="button" onClick={()=>use(o)}><code dir={tool==="search"?undefined:"ltr"}>{o.input}</code>{o.note&&<small>{o.note}</small>}</button>)}</div>:<p class="agent-hint">Nothing to convert yet. Get a yen amount first.</p>)}
-   {tool==='answer'&&(agent.usd.length?<div class="game-choices agent-options" role="group" aria-label="Final answer">{agent.usd.map(v=><button type="button" onClick={()=>finish(v)}><span dir="ltr">{`$${v.toFixed(2)}`}</span></button>)}</div>:<p class="agent-hint">You have no dollar amount yet. Convert a yen total first.</p>)}
-   <ol class="agent-trace" aria-label="Trace" aria-live="polite">
-    {agent.calls.length===0&&<li class="agent-empty">Your actions and observations will appear here.</li>}
-    {agent.calls.map(c=><li><span class="agent-label">{tools.find(x=>x.id===c.tool)!.label}</span><code dir={c.tool==="search"?undefined:"ltr"}>{c.input}</code><span class="agent-obs">{c.output}</span></li>)}
-   </ol>
+  <GoalBar goal="Do the agent’s thinking. Get the bill accepted in as few steps as you can." status={solved?'Accepted':over?'Out of steps':MAX_STEPS-steps===1?`${MAX_STEPS-steps} step left`:`${MAX_STEPS-steps} steps left`} score={{value:steps,max:MAX_STEPS,label:'Steps'}}/>
+  <div class="agent-receipt"><span class="agent-label">Task</span> <p>{`Dinner at Sushi Kanda, Ginza, Tokyo: ${sets} set dinners. What is the bill in US dollars?`}</p></div>
+  <div class="agent-lanes">
+   <section aria-labelledby="agent-you"><h3 id="agent-you">Thinks, then acts: you</h3>
+    {steps===0&&<p class="agent-small agent-first">An agent is a language model that can use tools. This one has a search, a calculator and a waiter who checks its answer.</p>}
+    {/* Only the latest step stays above the choices, so they keep their place as the run grows. */}
+    {steps>0&&<div class={over?undefined:'agent-latest'} aria-live="polite"><Trace entries={over?trace:trace.slice(-1)} label={over?'Your run':'Your latest step'}/></div>}
+    {!over&&<div class="agent-next" ref={choices}><p id="agent-ask">What should it think next?</p>
+     <div role="group" aria-labelledby="agent-ask">{shuffled(moves(state),steps,sets).map(move=><button type="button" key={move.id} data-item={steps} onClick={()=>take(move)}>{move.thought}</button>)}</div></div>}
+    {!over&&steps>1&&<Earlier entries={trace.slice(0,-1)} label="Your earlier steps"/>}
+   </section>
+   <section class="agent-rival" aria-labelledby="agent-act"><h3 id="agent-act">Only acts: no thoughts</h3>
+    {steps===0?<p class="agent-small">It takes one step each time you do.</p>:over?<><Trace entries={rival} label="The run without thoughts"/><p class="agent-small agent-lesson">{`It answered $${bare}. It saw the service charge and never wrote down that it mattered.`}</p></>
+     :<><Trace entries={rival.slice(0,steps).slice(-1)} label="Its latest step"/>{steps>1&&<Earlier entries={rival.slice(0,Math.min(steps,rival.length)-1)} label="Its earlier steps"/>}</>}
+   </section>
+  </div>
+  {over&&<>
+   <PaperBars title="Tasks finished, with and without thoughts (%)" rows={[{label:'Household tasks: thoughts and actions',value:71,text:'71',strong:true},{label:'Household tasks: actions only',value:45,text:'45'},{label:'Web shopping: thoughts and actions',value:40,strong:true},{label:'Web shopping: actions only',value:30.1}]} note="From Tables 3 and 4 of the 2022 paper. Its name for thinking between actions is ReAct, from reasoning and acting. The household numbers are the best of six prompts for each method."/>
+   <ResultCard result={result} onReplay={replay}/>
   </>}
-  <p class="toy-note">The menu, prices and exchange rate are invented, and the tools run in your browser.</p>
+  <p class="toy-note">The restaurant and its prices are invented. We wrote the run without thoughts to show a mistake the paper describes.</p>
  </div>;
 }

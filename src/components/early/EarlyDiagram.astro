@@ -3,9 +3,10 @@ const {slug,caption}=Astro.props;
 ---
 <figure class="idea-diagram early-diagram"><svg viewBox="0 0 480 320" role="img" aria-label={caption}>
 {slug==='next-letter' && <>
- <path d="M125 135Q240 15 355 135M355 185Q240 305 125 185" class="early-line"/><path d="M343 120L355 135L354 116M138 201L125 185L126 204" class="early-line"/>
- <circle cx="100" cy="160" r="47" fill="var(--accent)"/><circle cx="380" cy="160" r="47" fill="var(--accent)"/>
- <text x="100" y="168" text-anchor="middle">A</text><text x="380" y="168" text-anchor="middle">B</text><text x="240" y="65" text-anchor="middle">Always B next</text><text x="240" y="270" text-anchor="middle">Always A next</text>
+ <text x="20" y="34">Is the next letter a vowel?</text>
+ <text x="20" y="86">After a vowel</text><rect x="20" y="100" width="440" height="46" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><rect x="20" y="100" width="56.3" height="46" rx="4" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><text x="90" y="131">12.8%</text>
+ <text x="20" y="186">After a consonant</text><rect x="20" y="200" width="440" height="46" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><rect x="20" y="200" width="291.7" height="46" rx="4" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><text x="298" y="231" text-anchor="end" style="fill:var(--on-accent)">66.3%</text>
+ <path d="M210 92V260" class="early-line" stroke-dasharray="6 6"/><text x="210" y="290" text-anchor="middle">43% overall</text>
 </>}
 {slug==='zero-counts' && <>
  <text x="25" y="45">One budget. Still 100%.</text><rect x="25" y="85" width="344" height="100" fill="var(--accent)"/><rect x="369" y="85" width="86" height="100" fill="var(--ink)"/>
@@ -21,10 +22,20 @@ const {slug,caption}=Astro.props;
  <circle cx="315" cy="70" r="13" fill="var(--accent)"/><circle cx="350" cy="95" r="13" fill="var(--accent)"/><circle cx="140" cy="65" r="10" fill="var(--ink)"/>
  <text x="300" y="45">cat</text><text x="365" y="103">dog</text><text x="115" y="40">road</text><text x="85" y="306">Compare directions, not word IDs</text>
 </>}
+{slug==='backpropagation' && <>
+ <path d="M97 95H188M97 185H188M88 110L196 172M88 170L196 108M264 95L368 128M264 185L368 152" class="early-line"/>
+ <circle cx="70" cy="95" r="27" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><circle cx="70" cy="185" r="27" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>
+ <circle cx="226" cy="95" r="38" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><circle cx="226" cy="185" r="38" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><circle cx="400" cy="140" r="34" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>
+ <text x="70" y="40" text-anchor="middle">Input</text><text x="226" y="40" text-anchor="middle">Hidden</text><text x="400" y="40" text-anchor="middle">Answer</text>
+ <path d="M400 185V252H70V224" stroke="var(--bad)" stroke-width="5" stroke-dasharray="10 7" fill="none"/><path d="M226 252V232" stroke="var(--bad)" stroke-width="5" fill="none"/><path d="M58 232L70 218L82 232M214 240L226 226L238 240" stroke="var(--bad)" stroke-width="5" fill="none"/>
+ <text x="235" y="292" text-anchor="middle">The error goes back</text>
+</>}
 {slug==='elman' && <>
- <rect x="20" y="65" width="130" height="65" rx="4" fill="var(--paper)" stroke="var(--line)"/><rect x="175" y="65" width="130" height="65" rx="4" fill="var(--accent)"/><rect x="330" y="65" width="130" height="65" rx="4" fill="var(--paper)" stroke="var(--line)"/>
- <text x="85" y="105" text-anchor="middle">Input</text><text x="240" y="105" text-anchor="middle">Hidden</text><text x="395" y="105" text-anchor="middle">Prediction</text><path d="M150 98H175M305 98H330M240 135V240H100V155H205V135" class="early-line"/>
- <text x="240" y="275" text-anchor="middle">Copy back for the next word</text><text x="255" y="200">Context</text>
+ <rect x="15" y="50" width="125" height="65" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><rect x="178" y="50" width="125" height="65" rx="4" fill="var(--accent)" stroke="var(--ink)" stroke-width="2"/><rect x="341" y="50" width="125" height="65" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><rect x="178" y="200" width="125" height="65" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>
+ <text x="77" y="90" text-anchor="middle">Word</text><text x="240" y="90" text-anchor="middle" style="fill:var(--on-accent)">Hidden</text><text x="403" y="90" text-anchor="middle">Guess</text><text x="240" y="240" text-anchor="middle">Copy</text>
+ <path d="M140 72H172M303 82H335M164 64L174 72L164 80M327 74L337 82L327 90" class="early-line"/>
+ <path d="M258 115V194M250 184L258 196L266 184" class="early-line" stroke-dasharray="6 5"/><text x="275" y="163">exact</text>
+ <path d="M178 232H77V160H222V121" class="early-line" style="stroke-width:7"/><path d="M212 131L222 119L232 131" class="early-line"/><text x="66" y="262">How hard it</text><text x="66" y="288">listens is learned</text>
 </>}
 {slug==='lstm' && <>
  <text x="20" y="35">Stored memory</text><path d="M25 90H455" class="early-line"/><rect x="85" y="65" width="85" height="50" rx="4" fill="var(--accent)"/><text x="127" y="96" text-anchor="middle">Keep</text><circle cx="260" cy="90" r="25" fill="var(--accent)"/><text x="260" y="97" text-anchor="middle">+</text><text x="360" y="45">New memory</text>

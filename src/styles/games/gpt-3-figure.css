@@ -1,0 +1,15 @@
+/* GPT-3 · accuracy against number of examples. Lines differ in weight and dash, and each is named at its end. */
+@import './paper-bars.css';
+.g3-figure svg { display:block; inline-size:100%; max-inline-size:620px; block-size:auto; direction:ltr; overflow:visible; }
+.g3-figure text { font:500 14px var(--body); fill:var(--ink); }
+.g3-figure .g3-grid path { stroke:var(--line); }
+.g3-figure .g3-grid text { fill:var(--muted); }
+.g3-figure .g3-value { font-weight:700; }
+.g3-figure .g3-name { font-weight:600; }
+.g3-line path { fill:none; stroke:var(--ink); stroke-width:2.5; }
+.g3-line circle { fill:var(--surface); stroke:var(--ink); stroke-width:2; }
+.g3-line.is-big path { stroke-width:4.5; }
+.g3-line.is-big circle { fill:var(--accent); }
+.g3-line.is-small path { stroke:var(--muted); stroke-dasharray:6 5; }
+/* The drawing shrinks on a phone, so its words are drawn larger to stay readable. */
+@media (max-width:480px) { .g3-figure text { font-size:18px; } }

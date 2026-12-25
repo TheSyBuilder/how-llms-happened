@@ -4,57 +4,66 @@ import { createRequire } from "./helpers/component-require.mjs";
 import test from "node:test";
 import ts from "typescript";
 
-const source = readFileSync(new URL("../src/components/Gpt2Toy.tsx", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "preact" },
-});
-const compiled = {};
 const base = createRequire(import.meta.url);
-// The game kit and stylesheets are browser-only; the cue lookup does not need them.
-new Function("require", "exports", outputText)((id) => /\.css$|\/game\/|\/lib\/progress$/.test(id) ? {} : base(id), compiled);
-const { readCue, holes, totalPar, golfStars, holeName, EXAMPLE, continuations } = compiled;
-
-// Breadth-first search over card sequences from a hole's deck: the fewest cards that make the toy do the task.
-function fewestCards(hole) {
-  let frontier = [[]];
-  for (let depth = 1; depth <= hole.deck.length; depth++) {
-    frontier = frontier.flatMap((cards) => hole.deck.filter((card) => !cards.includes(card)).map((card) => [...cards, card]));
-    if (frontier.some((cards) => readCue(cards) === hole.target)) return depth;
-  }
-  return Infinity;
+function load(file, stubs = {}) {
+  const source = readFileSync(new URL(`../src/components/${file}`, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "preact" } });
+  const compiled = {};
+  new Function("require", "exports", outputText)((id) => stubs[id] ?? (/\.css$|\/game\/|\/progress$|\/PaperBars$|\/played$/.test(id) ? { starsFor: (v, [a, b, c]) => (v >= c ? 3 : v >= b ? 2 : v >= a ? 1 : 0) } : base(id)), compiled);
+  return compiled;
 }
+const counter = load("gpt2-counter.ts");
+const { continueText, fewestRemovals, nextWord, pages, prompts, shelf, tokenize } = counter;
+const { rounds, MAX_POINTS, cueStars, afterStep, cueDetail } = load("Gpt2Toy.tsx", { "./gpt2-counter": counter });
+const without = (...ids) => pages.filter((page) => !ids.includes(page.id));
 
-test("the cue at the end of the prompt chooses the kind of continuation", () => {
-  assert.equal(readCue([]), null);
-  assert.equal(readCue(["TL;DR:"]), "summary");
-  assert.equal(readCue(["Then"]), "story");
-  assert.equal(readCue(["Then", "TL;DR:"]), "summary");
-  assert.equal(readCue(["TL;DR:", "Then"]), "story");
-  assert.equal(readCue(["Who?", "A:"]), "who");
-  assert.equal(readCue(["Who?", "What?", "A:"]), "what");
-  assert.equal(readCue(["A:"]), null);
+test("the counter picks the commonest next word after the longest ending it has seen", () => {
+  const page = (id, text) => ({ id, title: id, parts: [["plain", text]] });
+  const read = [page("a", "red cat sat. red cat sat. blue cat ran.")];
+  assert.equal(nextWord(["red", "cat"], read).counts[0].word, "sat");
+  assert.equal(nextWord(["blue", "cat"], read).counts[0].word, "ran");
+  assert.deepEqual(nextWord(["green", "cat"], read).counts, [{ word: "sat", count: 2 }, { word: "ran", count: 1 }]);
+  assert.equal(nextWord(["unseen"], read).context, "");
+  assert.equal(nextWord(["unseen"], []), null);
+  assert.deepEqual(tokenize("home. TL;DR: Dad"), ["home", ".", "TL;DR:", "Dad"]);
 });
 
-test("translation needs an example pair, as in the GPT-2 report's prompts, and instructions alone do nothing", () => {
-  assert.equal(readCue(["="]), null);
-  assert.equal(readCue([EXAMPLE, "="]), "french");
-  assert.equal(readCue(["=", EXAMPLE]), null);
-  for (const cards of [["Summarise", "this:"], ["Please", "continue"], ["Translate", "into", "French:"], ["Answer"]]) assert.equal(readCue(cards), null);
+test("it always continues, whatever the prompt ends with", () => {
+  for (const prompt of [...Object.values(prompts), "", "Zebra?", "In German:"]) assert.ok(continueText(prompt, pages).text.length > 0, prompt);
 });
 
-test("every hole's par is the fewest cards that work, and every deck can reach its task", () => {
-  assert.deepEqual(holes.map((hole) => hole.target), ["story", "summary", "french", "who"]);
-  for (const hole of holes) {
-    assert.equal(fewestCards(hole), hole.par, hole.task);
-    assert.ok(continuations[hole.target]);
+test("a cue has power only while some page shows it at work", () => {
+  assert.equal(continueText(prompts.bare, pages).kind, "story");
+  assert.equal(continueText(prompts.tldr, pages).kind, "summary");
+  assert.equal(continueText(prompts.tldr, without("kite")).kind, "summary");
+  assert.equal(continueText(prompts.tldr, without("bike")).kind, "summary");
+  assert.notEqual(continueText(prompts.tldr, without("kite", "bike")).kind, "summary");
+  assert.equal(fewestRemovals(), 2);
+  assert.equal(continueText(prompts.french, pages).kind, "story");
+  assert.deepEqual(shelf.map((page) => continueText(prompts.french, [...pages, page]).kind), ["story", "story", "french"]);
+  assert.equal(continueText(prompts.question, [...pages, shelf[2]]).text, "Lima.");
+});
+
+test("every prediction's right answer is what the counter really does", () => {
+  for (const [i, round] of rounds.entries()) {
+    if (round.type !== "predict") continue;
+    const output = continueText(prompts[round.prompt], i > 4 ? [...pages, shelf[2]] : pages);
+    assert.ok(round.right === output.kind || round.right === output.text, round.ask);
+    assert.ok(round.choices.some((choice) => choice.id === round.right));
   }
-  assert.equal(totalPar, 6);
+  assert.equal(MAX_POINTS, 8);
+  assert.deepEqual([0, 3, 5, 7, 8].map(cueStars), [0, 1, 2, 3, 3]);
 });
 
-test("stars and hole names follow strokes against par", () => {
-  assert.deepEqual([6, 7, 9, 10, 14, 15].map(golfStars), [3, 2, 2, 1, 1, 0]);
-  assert.equal(holeName(1, 1), "Par");
-  assert.equal(holeName(2, 1), "Bogey");
-  assert.equal(holeName(4, 2), "Double bogey");
-  assert.equal(holeName(6, 2), "4 over par");
+test("no text says the counter stayed the same, and the slang page is named only while it is still read", () => {
+  const remove = rounds.find((round) => round.type === "remove");
+  assert.match(afterStep(remove, ["kite", "bike"]), /slang page only talks about it/);
+  assert.doesNotMatch(afterStep(remove, ["kite", "bike", "slang"]), /slang/);
+  for (const round of rounds) assert.doesNotMatch(`${afterStep(round, [])} ${afterStep(round, ["slang"])}`, /counter (is the same|never changed)/);
+});
+
+test("the result line matches the play", () => {
+  assert.match(cueDetail(8, 0), /every continuation, then broke one cue/);
+  assert.match(cueDetail(6, 1), /^You missed 1 of 4 predictions/);
+  assert.match(cueDetail(6, 0), /extra tries, or more pages/);
 });

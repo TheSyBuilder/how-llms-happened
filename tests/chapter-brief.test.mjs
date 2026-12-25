@@ -12,7 +12,7 @@ function load(url){
 const api=load(new URL('../src/lib/first-steps.ts',import.meta.url));
 const {chapters,chapterSourceCredit}=load(new URL('../src/lib/chapters.ts',import.meta.url));
 const live=chapters.filter(chapter=>chapter.status==='live').map(chapter=>chapter.slug);
-const labels=['How to play','Listen','Why it works','et al.'];
+const labels=['First move','Listen','Why it works','et al.'];
 const catalogs=Object.fromEntries(['zh','ar'].map(locale=>{
  const directory=new URL(`../src/i18n/${locale}/`,import.meta.url);
  return [locale,Object.fromEntries(readdirSync(directory).filter(name=>name.endsWith('.json')).map(name=>[name,JSON.parse(readFileSync(new URL(name,directory),'utf8'))]))];
@@ -60,6 +60,7 @@ test('source credits use compact surnames and keep the cited publication year',(
   'sequence-to-sequence':{year:2014,author:'Sutskever, Vinyals & Le',multiple:false},
   attention:{year:2015,author:'Bahdanau, Cho & Bengio',multiple:false},
   'mixture-of-experts':{year:2021,author:'Fedus, Zoph & Shazeer',multiple:false},
+  clip:{year:2021,author:'Radford',multiple:true},
   transformer:{year:2017,author:'Vaswani',multiple:true},
   tokens:{year:2016,author:'Sennrich, Haddow & Birch',multiple:false},
   chatgpt:{year:2022,author:'OpenAI',multiple:false},

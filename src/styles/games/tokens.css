@@ -1,17 +1,18 @@
 /* "How many tokens is your name?": GPT-2 token chips and three challenges. Tokens only; logical properties for RTL. */
 .tok-game { --era:var(--era-attention); --tok-0:var(--era-attention); --tok-1:var(--era-counting); --tok-2:var(--era-memory); --tok-3:var(--era-scale); --tok-4:var(--era-chat); display:grid; grid-template-columns:minmax(0, 1fr); gap:16px; color:var(--ink); }
 .tok-game .goal-bar { margin-block-end:0; }
+.tok-what { margin:0; font-size:17px; line-height:1.45; }
 .tok-loading, .tok-error { margin:0; padding:10px 14px; border:2px dashed var(--line); border-radius:var(--radius); color:var(--muted); }
 .tok-error { border-color:var(--bad); color:var(--bad); }
 
-.tok-name { display:grid; gap:10px; padding:clamp(16px, 4vw, 28px); background:var(--surface); border:2px solid var(--ink); border-block-start:8px solid var(--era); border-radius:var(--radius); box-shadow:var(--shadow-hard); }
-.tok-name h3 { margin:0; font:700 clamp(26px, 6vw, 42px)/1.05 var(--display); letter-spacing:-.025em; }
+.tok-name { display:grid; gap:8px; padding:clamp(14px, 3vw, 22px); background:var(--surface); border:2px solid var(--ink); border-block-start:8px solid var(--era); border-radius:var(--radius); box-shadow:var(--shadow-hard); }
+.tok-name h3 { margin:0; font:700 clamp(24px, 4vw, 32px)/1.05 var(--display); letter-spacing:-.025em; }
 .tok-label { color:var(--muted); font-size:14px; }
 .tok-input { inline-size:100%; min-block-size:48px; padding:8px 14px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius-pill); font:600 19px/1.2 var(--display); }
 .tok-input:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
 .tok-name .tok-input { font-size:clamp(20px, 5vw, 26px); }
 .tok-count { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin:0; font:700 20px/1.1 var(--display); }
-.tok-count b { font-size:clamp(44px, 11vw, 72px); line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.tok-count b { font-size:clamp(40px, 8vw, 52px); line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
 .tok-count span { color:var(--muted); font:400 14px/1.2 var(--body); }
 .tok-finish { justify-self:start; }
 
@@ -19,7 +20,7 @@
 .tok-chips:empty { display:none; }
 .tok-chip { display:inline-grid; justify-items:center; gap:2px; padding:5px 9px 4px; background:var(--tok); color:var(--on-accent); border:2px solid var(--ink); border-radius:8px; animation:tok-pop 160ms ease-out; }
 .tok-text { font:600 18px/1.2 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space:pre; }
-.tok-id { font:700 11px/1.1 var(--display); font-variant-numeric:tabular-nums; opacity:.8; }
+.tok-id { font:700 11px/1.1 var(--display); font-variant-numeric:tabular-nums; }
 .tok-chip.is-partial { background:var(--paper); color:var(--ink); border-style:dashed; }
 .tok-chip.is-partial .tok-text { font-size:13px; }
 
@@ -40,7 +41,7 @@
 .tok-board span { flex:1; font-family:ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow-wrap:anywhere; }
 .tok-board b { font-family:var(--display); font-variant-numeric:tabular-nums; }
 .tok-record { margin:0; font-weight:600; }
-.tok-choices { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-block:0; }
+.tok-game .tok-choices { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-block:0; }
 .tok-reveal { display:grid; gap:10px; }
 .tok-reveal > p { margin:0; line-height:1.5; }
 .tok-sees { display:grid; gap:6px; }
@@ -48,6 +49,29 @@
 .tok-letters { display:flex; flex-wrap:wrap; gap:4px; margin:0; padding:0; list-style:none; }
 .tok-letters li { display:inline-grid; place-items:center; inline-size:32px; block-size:38px; background:var(--paper); border:2px solid var(--line); border-radius:6px; font:600 18px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
 .tok-letters li.is-r { background:var(--accent); color:var(--on-accent); border-color:var(--ink); }
+
+.tok-merge, .tok-unseen { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; justify-items:start; }
+.tok-merge p { margin:0; }
+.tok-toy { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 12px; align-items:center; margin:0; padding:0; list-style:none; }
+.tok-toy li { display:contents; }
+.tok-times { color:var(--muted); font:700 18px/1 var(--display); font-variant-numeric:tabular-nums; }
+.tok-pieces { display:flex; flex-wrap:wrap; gap:4px; }
+.tok-piece { display:inline-grid; place-items:center; min-inline-size:30px; min-block-size:36px; padding-inline:7px; background:var(--paper); border:2px solid var(--ink); border-radius:8px; font:600 18px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.tok-piece.is-joined { background:var(--tok-0); color:var(--on-accent); }
+.tok-piece:is(.is-left, .is-right) { background:var(--accent); color:var(--on-accent); }
+.tok-piece.is-left { margin-inline-end:-6px; border-start-end-radius:0; border-end-end-radius:0; }
+.tok-piece.is-right { border-start-start-radius:0; border-end-start-radius:0; }
+.tok-length { font-size:16px; }
+.tok-length b { font:700 26px/1 var(--display); font-variant-numeric:tabular-nums; }
+.tok-ask { font:700 17px/1.3 var(--display); }
+.tok-pairs { display:flex; flex-wrap:wrap; gap:8px; }
+.tok-pairs button { display:inline-flex; align-items:center; justify-content:center; min-inline-size:56px; min-block-size:44px; padding:0 10px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:8px; font:600 18px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; cursor:pointer; }
+.tok-pairs button span + span { margin-inline-start:6px; padding-inline-start:6px; border-inline-start:2px dotted currentColor; }
+.tok-pairs button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); box-shadow:inset 0 0 0 2px var(--ink); }
+.tok-pairs button:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
+.tok-sentence { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.tok-sentence h3 { margin:0; font:700 clamp(20px, 4vw, 26px)/1.2 var(--display); }
+.tok-end { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 
 @keyframes tok-pop { from { opacity:0; transform:scale(.9); } }
 @media (max-width: 480px) { .tok-challenge { padding:12px; } .tok-challenge h3 { font-size:17px; } .tok-letters li { inline-size:28px; } }

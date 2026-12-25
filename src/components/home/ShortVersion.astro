@@ -1,0 +1,29 @@
+---
+// A guided path for someone with twenty minutes. The order follows chapterMeta.
+import { chapterMeta } from "../../lib/chapter-meta";
+const reasons: Record<string, string> = {
+  "next-letter": "The whole trick at its smallest: count what came before, then guess what comes next.",
+  "word-vectors": "Words become numbers, so a machine can tell that two of them are close.",
+  "attention": "The model learns where to look instead of squeezing a sentence into one memory.",
+  "transformer": "Attention does nearly all the work. This is the T in GPT.",
+  "gpt-3": "The same guessing game, made huge, starts to follow examples in the prompt.",
+  "human-feedback": "People rank answers, and the model learns to give the kind they prefer.",
+  "reasoning": "The model writes out its thinking before it answers, and gets harder problems right.",
+};
+const path = chapterMeta.filter((meta) => Object.hasOwn(reasons, meta.slug));
+---
+<section class="short-section page-width" id="short-version" aria-labelledby="short-title">
+  <div class="short-head">
+    <h2 id="short-title">The short version</h2>
+    <p>{`${path.length} games, about twenty minutes. Play them in order and you have the whole story.`}</p>
+  </div>
+  <ol class="short-path">
+    {path.map((meta) => <li>
+      <a href={`/chapters/${meta.slug}/#play`} data-progress={meta.slug}>
+        <time>{meta.year}</time>
+        <span class="short-words"><span class="short-name">{meta.title}</span><span class="short-why">{reasons[meta.slug]}</span></span>
+        <span class="done-mark" aria-hidden="true">✓</span><span class="screen-reader-only done-text">Completed</span>
+      </a>
+    </li>)}
+  </ol>
+</section>

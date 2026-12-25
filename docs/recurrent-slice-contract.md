@@ -1,5 +1,7 @@
 # Recurrent-memory slice contract
 
+> This describes an earlier version of the site. The code it links to has been removed, so those links open an older commit that still has it.
+
 ## Status and boundary
 
 This artifact closes the design-and-data gate for the second vertical slice. It defines the complete teaching inventory, preserves source-specific notation, fixes the Bengio prerequisite and smoothing bridge, and supplies schema-validated synthetic traces plus separate beginner and expert manifests.
@@ -8,10 +10,10 @@ The shared journey shell, complete static Elman chapter, original 1995/1997 LSTM
 
 The machine-readable contract is split across:
 
-- [the recurrent-memory journey](../data/journeys/recurrent-memory.json), which holds one shared six-work chronology with different beginner and expert block sequences;
-- [the recurrent-memory fixture](../data/fixtures/recurrent-memory-trace.json), which holds four reviewed synthetic scenarios and expected traces;
-- [the fixture schema](../schemas/recurrent-memory-fixture.schema.json), which makes later-mechanism absence structural rather than cosmetic;
-- [the pure calculation engine](../src/lib/recurrent-memory-engine.ts), which recomputes every expected value and rejects historical leakage.
+- [the recurrent-memory journey](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/journeys/recurrent-memory.json), which holds one shared six-work chronology with different beginner and expert block sequences;
+- [the recurrent-memory fixture](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/fixtures/recurrent-memory-trace.json), which holds four reviewed synthetic scenarios and expected traces;
+- [the fixture schema](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/schemas/recurrent-memory-fixture.schema.json), which makes later-mechanism absence structural rather than cosmetic;
+- [the pure calculation engine](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/src/lib/recurrent-memory-engine.ts), which recomputes every expected value and rejects historical leakage.
 
 ## Claim and objective inventory
 
@@ -171,7 +173,7 @@ The fixture is 8,051 bytes, below the 8 KiB limit. Every value is finite, labell
 
 ## Beginner and expert manifests
 
-The [journey manifest](../data/journeys/recurrent-memory.json) keeps one factual chronology and two different teaching sequences per stage.
+The [journey manifest](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/journeys/recurrent-memory.json) keeps one factual chronology and two different teaching sequences per stage.
 
 The beginner path asks one prediction at a time, uses **carry**, **write**, **retain/reset**, **expose**, and **inspect**, and keeps the current task adjacent to a persistent “state changes here; learned weights do not” reminder. Results are short, static, component-labelled summaries. Its final checkpoint asks learners to assign the five verbs to the correct source-dated mechanisms.
 

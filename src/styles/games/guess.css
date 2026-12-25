@@ -1,0 +1,5 @@
+/* The prediction slider shared by the chain-of-thought and reasoning games. */
+.guess { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:end; gap:0 12px; }
+.guess label { font:600 16px/1.35 var(--display); }
+.guess output { font:700 26px/1.1 var(--display); font-variant-numeric:tabular-nums; }
+.guess input { grid-column:1 / -1; inline-size:100%; block-size:44px; margin:0; accent-color:var(--deep); }

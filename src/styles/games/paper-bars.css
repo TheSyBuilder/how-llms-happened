@@ -1,0 +1,8 @@
+/* Labelled bars for numbers taken from a paper. The label and the value carry the meaning; the fill only ranks them. */
+.paper-bars { display:grid; gap:12px; margin:16px 0; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
+.paper-bars .paper-bars-title { margin:0; font:600 17px/1.35 var(--display); max-inline-size:none; }
+.paper-bars .game-meter-label { font-size:15px; }
+.paper-bars .game-meter-label b { font-size:18px; }
+.paper-bars .game-meter-fill { background:var(--muted); transition:none; }
+.paper-bars .is-strong .game-meter-fill { background:var(--accent); }
+.paper-bars figcaption { margin:0; color:var(--muted); font-size:14px; line-height:1.5; max-inline-size:none; }

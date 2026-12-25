@@ -1,6 +1,8 @@
 # Encoder-decoder alignment slice contract
 
-The [third slice](third-vertical-slice.md) now has a complete [journey manifest](../data/journeys/encoder-decoder-alignment.json), a closed [fixture schema](../schemas/alignment-fixture.schema.json), six reviewed [arithmetic examples](../data/fixtures/encoder-decoder-alignment.json), and a pure [calculation engine](../src/lib/alignment-engine.ts). This closes the source/data gate. Cho, Sutskever, Bahdanau and Luong are available in both modes, with complete source records. The conditional-sequence prerequisite and both Graves bridges are built. Numerical local-p remains outside the admitted fixtures.
+> This describes an earlier version of the site. The code it links to has been removed, so those links open an older commit that still has it.
+
+The [third slice](third-vertical-slice.md) now has a complete [journey manifest](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/journeys/encoder-decoder-alignment.json), a closed [fixture schema](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/schemas/alignment-fixture.schema.json), six reviewed [arithmetic examples](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/data/fixtures/encoder-decoder-alignment.json), and a pure [calculation engine](https://github.com/TheSyBuilder/how-llms-happened/blob/305b09b2ade61a4fe94d36e6af979ecdc7980394/src/lib/alignment-engine.ts). This closes the source/data gate. Cho, Sutskever, Bahdanau and Luong are available in both modes, with complete source records. The conditional-sequence prerequisite and both Graves bridges are built. Numerical local-p remains outside the admitted fixtures.
 
 ## Coverage and pedagogy
 

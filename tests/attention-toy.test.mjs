@@ -1,111 +1,56 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "./helpers/component-require.mjs";
-import test from "node:test";
-import ts from "typescript";
-
-const source = readFileSync(
-  new URL("../src/components/AttentionToy.tsx", import.meta.url),
-  "utf8",
-);
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    jsx: ts.JsxEmit.ReactJSX,
-    jsxImportSource: "preact",
-  },
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {plainModule,shippedVectors} from './helpers/plain-module.mjs';
+const head=plainModule('components/attention-head.ts'),my=plainModule('lib/my-sentence.ts'),data=shippedVectors();
+const rows=head.projection(data),kindsFor=word=>head.kindsOf(data,rows,data.index.get(word));
+const scene=(text,extra={})=>{const words=my.sentenceWords(text).map(w=>w.key).filter(w=>data.index.has(w));return {words,kinds:words.map(kindsFor),head:1,causal:false,position:false,...extra};};
+const near=(a,b,what)=>assert.ok(Math.abs(a-b)<1e-9,`${what??''} ${a} != ${b}`);
+const sentences=[my.DEFAULT_SENTENCE,...my.EXAMPLES,'My sleepy dog dreams about cheese and music','Every student wants more money'];
+test('each group of words scores highest on its own row',()=>{
+ for(const row of rows)near(Math.hypot(...row),1);
+ for(const [word,kind] of [['dog','animals'],['bread','food'],['river','nature'],['doctor','people']])assert.equal(head.KINDS[kindsFor(word).indexOf(Math.max(...kindsFor(word)))].label,kind);
 });
-const compiled = {};
-const base = createRequire(import.meta.url);
-// The game kit and stylesheets are browser-only; the pure puzzle logic does not need them.
-new Function("require", "exports", outputText)(
-  (id) => /\.css$|\/game\/|\/lib\/progress$/.test(id) ? {} : base(id),
-  compiled,
-);
-const { attend, puzzles, fewestMoves, bestMoves, isSolved, puzzleStars, attentionStars, attentionHeadline, attentionShare, DIAL_STEP } = compiled;
-
-test("changing the query changes the strongest read and the mixed output", () => {
-  const actions = attend(0, 2, false);
-  const things = attend(100, 2, false);
-  assert.equal(actions.weights.indexOf(Math.max(...actions.weights)), 2);
-  assert.equal(things.weights.indexOf(Math.max(...things.weights)), 1);
-  assert.ok(things.mixture > actions.mixture);
+test('a share is the softmax of query times key over the square root of the width',()=>{
+ for(const extra of [{},{head:2},{position:true},{causal:true}]){
+  const s=scene(my.DEFAULT_SENTENCE,extra),{queries,keys,scores,shares,outputs}=head.attend(s);
+  assert.equal(queries[0].length,head.WIDTH);
+  s.words.forEach((_,i)=>{
+   near(scores[i][1],queries[i].reduce((sum,q,d)=>sum+q*keys[1][d],0));
+   const weights=scores[i].map((v,j)=>extra.causal&&j>i?0:Math.exp(v/Math.sqrt(12))),total=weights.reduce((a,b)=>a+b,0);
+   weights.forEach((w,j)=>near(shares[i][j],w/total));
+   near(shares[i].reduce((a,b)=>a+b,0),1);
+   near(outputs[i][0],shares[i].reduce((sum,share,j)=>sum+share*s.kinds[j][0],0));
+  });
+ }
 });
-
-test("masking removes future information and renormalizes the visible read", () => {
-  for (const position of [0, 2, 5]) {
-    const { weights, mixture } = attend(80, position, true);
-    assert.ok(weights.slice(position + 1).every((weight) => weight === 0));
-    assert.ok(Math.abs(weights.reduce((a, b) => a + b, 0) - 1) < 1e-12);
-    assert.ok(mixture >= 0 && mixture <= 1);
+test('without places, word order changes nothing; with places it does',()=>{
+ for(const [position,same] of [[false,true],[true,false]]){
+  const s=scene(my.DEFAULT_SENTENCE,{position}),before=head.attend(s).shares,after=head.attend(head.swapWords(s,2,8)).shares;
+  const at=i=>i===2?8:i===8?2:i,gap=Math.max(...before.flatMap((row,i)=>row.map((share,j)=>Math.abs(share-after[at(i)][at(j)]))));
+  assert.equal(gap<1e-9,same,`largest change ${gap}`);
+ }
+});
+test('every question about every sentence has an answer the numbers support',()=>{
+ for(const text of sentences){
+  const {words,kinds}=scene(text),rounds=head.buildRounds(words,kinds,kindsFor);
+  assert.deepEqual(rounds.map(r=>r.id),['match','future','swap','place','change','partner']);
+  for(const r of rounds){
+   assert.ok(r.answers.length>0,`${text}: ${r.id}`);
+   const shares=head.attend(r.after).shares[r.from];
+   if(r.hide)for(const j of r.answers){assert.notEqual(j,r.from);assert.ok(shares.every((s,k)=>words[k]===words[r.from]||s<=shares[j]+1e-6),`${text}: ${r.id}`);assert.ok(r.id!=='future'||j<r.from);}
+   if(r.id==='swap')near(head.attend(r.before).shares[r.from][r.watch],shares[r.other]);
+   if(r.id==='place'){const change=shares[r.other]-head.attend(r.before).shares[r.from][r.watch];assert.equal(r.answers[0],Math.abs(change)<.0005?'same':change>0?'more':'less');}
+   if(r.id==='change')assert.equal(r.options[r.answers[0]].share,Math.max(...r.options.map(o=>o.share)));
   }
-  assert.deepEqual(attend(80, 0, true).weights, [1, 0, 0, 0, 0, 0]);
-  assert.equal(attend(80, 0, true).mixture, 0);
+ }
 });
-
-test("the last position's causal read equals an unmasked read", () => {
-  assert.deepEqual(attend(35, 5, true), attend(35, 5, false));
+test('the shortest playable sentence still gets six questions',()=>{
+ const {words,kinds}=scene('hungry dog near bread');
+ assert.equal(head.playable(words),true);assert.equal(head.playable(['the','the','cat','sat']),false);
+ assert.equal(head.buildRounds(words,kinds,kindsFor).length,6);
 });
-
-test("the summary keeps every tied winner, including equal visible matches", () => {
-  assert.deepEqual(attend(50, 2, false).strongestPositions, [1, 2]);
-  assert.deepEqual(attend(0, 1, true).strongestPositions, [0, 1]);
-  assert.deepEqual(attend(80, 0, true).strongestPositions, [0]);
-});
-
-test("word contributions explain the read and exclude hidden values", () => {
-  const open = attend(100, 2, false);
-  assert.equal(open.contributions[1], open.weights[1]);
-  assert.equal(open.contributions[5], open.weights[5]);
-  assert.equal(open.contributions[2], 0);
-  assert.equal(open.mixture, open.contributions[1] + open.contributions[5]);
-  const masked = attend(100, 2, true);
-  assert.equal(masked.contributions[5], 0);
-  assert.equal(masked.mixture, masked.contributions[1]);
-  // Hiding a word excludes its match; it does not change its key or query.
-  assert.deepEqual(masked.matches, open.matches);
-  assert.deepEqual(masked.query, [1, 0]);
-});
-
-test("every puzzle starts unsolved, is solvable on the dial, and has a known fewest-moves answer", () => {
-  assert.equal(puzzles.length, 5);
-  assert.deepEqual(bestMoves, [2, 4, 4, 5, 4]);
-  for (const puzzle of puzzles) {
-    assert.equal(isSolved(puzzle, puzzle.start), false);
-    assert.equal(puzzle.start.direction % DIAL_STEP, 0);
-    assert.equal(fewestMoves(puzzle), bestMoves[puzzles.indexOf(puzzle)]);
-  }
-});
-
-test("puzzle goals follow the attention read, including the causal mask", () => {
-  const [future, onSat, satCat, readOn, theCat] = puzzles;
-  assert.ok(isSolved(future, { position: 0, direction: 60, causal: true }));
-  assert.ok(!isSolved(future, { position: 0, direction: 60, causal: false }));
-  assert.ok(isSolved(onSat, { position: 3, direction: 40, causal: false }));
-  assert.ok(!isSolved(onSat, { position: 3, direction: 60, causal: false }));
-  // 60% on "cat" needs both a things-seeking query and the mask; neither alone is enough.
-  assert.ok(isSolved(satCat, { position: 2, direction: 100, causal: true }));
-  assert.ok(!isSolved(satCat, { position: 2, direction: 100, causal: false }));
-  assert.ok(!isSolved(satCat, { position: 2, direction: 80, causal: true }));
-  assert.ok(isSolved(readOn, { position: 3, direction: 80, causal: false }));
-  assert.ok(!isSolved(readOn, { position: 3, direction: 80, causal: true }));
-  assert.ok(isSolved(theCat, { position: 4, direction: 100, causal: true }));
-  assert.ok(!isSolved(theCat, { position: 4, direction: 100, causal: false }));
-});
-
-test("stars reward the fewest moves and a skip caps the run", () => {
-  assert.equal(puzzleStars(4, 4), 3);
-  assert.equal(puzzleStars(6, 4), 2);
-  assert.equal(puzzleStars(7, 4), 1);
-  assert.equal(puzzleStars(null, 4), 0);
-  const perfect = bestMoves.map((best) => ({ moves: best, best }));
-  assert.equal(attentionStars(perfect), 3);
-  assert.equal(attentionStars(perfect.map((r, i) => i < 2 ? { ...r, moves: r.best + 1 } : r)), 3);
-  assert.equal(attentionStars(perfect.map((r) => ({ ...r, moves: r.best + 1 }))), 2);
-  assert.equal(attentionStars(perfect.map((r) => ({ ...r, moves: r.best + 2 }))), 1);
-  assert.equal(attentionStars(perfect.map((r, i) => i === 0 ? { ...r, moves: null } : r)), 1);
-  assert.equal(attentionStars(perfect.map((r) => ({ ...r, moves: null }))), 0);
-  assert.equal(attentionHeadline(perfect), "All 5 attention puzzles in 19 moves, the fewest possible.");
-  assert.equal(attentionHeadline(perfect.map((r) => ({ ...r, moves: r.best + 1 }))), "5 attention puzzles in 24 moves, 5 over the best.");
-  assert.match(attentionShare(perfect), /in 19 moves\. The fewest possible is 19\./);
+test('stars need more than guessing',()=>assert.deepEqual([0,1,2,3,4,5,6].map(head.headStars),[0,0,1,1,2,2,3]));
+test('the ending depends on the score',()=>{
+ const endings=[0,3,6].map(head.headEnding);
+ assert.equal(new Set(endings).size,3);
 });

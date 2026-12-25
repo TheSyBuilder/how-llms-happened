@@ -11,61 +11,71 @@ const { outputText } = ts.transpileModule(source, {
 const compiled = {};
 const base = createRequire(import.meta.url);
 // The game kit and stylesheets are browser-only; the clue logic does not need them.
-new Function("require", "exports", outputText)((id) => /\.css$|\/game\/|\/lib\/progress$/.test(id) ? {} : base(id), compiled);
-const { countCompletions, rounds, nearestFirst, stillFits, readers, pointsFor, fewestClues, maxPoints, bertStars } = compiled;
-const possible = (left, right) => countCompletions(left, right).predictions.filter((entry) => entry.count > 0).map((entry) => entry.word);
+new Function("require", "exports", outputText)((id) => /\.css$|\/game\/|\/lib\/progress$|\/PaperBars$/.test(id) ? {} : base(id), compiled);
+const { rounds, nearestFirst, chances, readers, pointsFor, fewestClues, maxPoints, bertStars, SURE, clueAt, settled, whyNot, bertDetail, deciding } = compiled;
 
-test("left and right clues jointly distinguish words that either side leaves ambiguous", () => {
-  assert.deepEqual(possible("metal", null), ["plane", "boat"]);
-  assert.deepEqual(possible(null, "sky"), ["bird", "plane"]);
-  assert.deepEqual(possible("metal", "sky"), ["plane"]);
-  assert.deepEqual(possible("metal", "lake"), ["boat"]);
-  assert.deepEqual(possible("hungry", "lake"), ["fish"]);
-});
-
-test("hiding context restores ambiguity, including with both little and sky visible", () => {
-  assert.deepEqual(possible("little", "sky"), ["bird", "plane"]);
-  const noClues = countCompletions(null, null);
-  assert.equal(noClues.matches.length, 8);
-  assert.ok(noClues.predictions.every((entry) => entry.probability === 0.25));
-});
-
-test("all supported clue choices have matches and conserve the displayed shares", () => {
-  for (const left of [null, "little", "metal", "hungry"]) {
-    for (const right of [null, "sky", "lake"]) {
-      const result = countCompletions(left, right);
-      assert.ok(result.matches.length > 0);
-      assert.equal(result.predictions.reduce((sum, entry) => sum + entry.count, 0), result.matches.length);
-      assert.equal(result.predictions.reduce((sum, entry) => sum + entry.probability, 0), 1);
-    }
+test("chances multiply the clues and always add up to one", () => {
+  for (const round of rounds) {
+    assert.deepEqual(chances(round, []), [0.25, 0.25, 0.25, 0.25]);
+    for (const clue of [...round.left, ...round.right]) assert.equal(clue.odds.length, 4);
+    assert.ok(Math.abs(readers(round).bothSides.reduce((a, b) => a + b) - 1) < 1e-9);
   }
+  const [metal] = rounds, view = chances(metal, [metal.left[0], metal.right[0]]);
+  assert.ok(view[1] > 0.85, "metal and flew over together point to plane");
+  assert.ok(Math.max(...chances(metal, [metal.right[0]])) < SURE);
 });
 
-test("every round ends on its answer, and the left side alone usually leaves doubt", () => {
+test("the reader that stops at the gap is never sure; the one that sees both sides always is, and right", () => {
   assert.equal(rounds.length, 5);
   for (const round of rounds) {
-    assert.equal(round.choices.length, 4);
-    assert.ok(round.choices.includes(round.answer));
-    assert.deepEqual(readers(round).bothWays, [round.answer]);
-    for (const clue of [...round.left, ...round.right]) if (clue.fits) assert.ok(clue.fits.includes(round.answer));
+    const at = round.choices.indexOf(round.answer), { stopsAtGap, bothSides } = readers(round);
+    assert.ok(Math.max(...stopsAtGap) < SURE, round.answer);
+    assert.ok(bothSides[at] >= 0.7 && bothSides[at] === Math.max(...bothSides), round.answer);
   }
-  assert.deepEqual(rounds.map((round) => readers(round).leftOnly.length), [2, 4, 4, 2, 1]);
   assert.deepEqual(rounds.map(fewestClues), [2, 1, 1, 2, 2]);
   assert.equal(maxPoints, 12);
-});
-
-test("clues reveal nearest the gap first and combine across sides", () => {
-  const [metal, socks] = rounds;
-  assert.equal(nearestFirst(rounds[4], "left")[0].text, "old");
-  assert.deepEqual(stillFits(metal, [metal.left[0]]), ["plane", "boat"]);
-  assert.deepEqual(stillFits(metal, [metal.right[0]]), ["bird", "plane"]);
-  assert.deepEqual(stillFits(metal, [metal.left[0], metal.right[0]]), ["plane"]);
-  assert.deepEqual(readers(socks).leftOnly, socks.choices);
-  assert.deepEqual(stillFits(socks, [socks.right[0]]), ["socks"]);
+  assert.equal(nearestFirst(rounds[4], "left")[0].text, "the old");
 });
 
 test("fewer clues score more, a wrong guess scores nothing, and three stars need near-perfect reads", () => {
-  assert.deepEqual([1, 2, 3, 4].map((n) => pointsFor(n, true)), [3, 2, 1, 1]);
-  assert.equal(pointsFor(1, false), 0);
+  const clock = rounds[4], all = clueAt(clock, { left: 2, right: 2 });
+  assert.deepEqual([[0, 2], [1, 2], [2, 2]].map(([left, right]) => pointsFor(clock, clueAt(clock, { left, right }), true)), [2, 1, 1]);
+  assert.equal(pointsFor(rounds[1], clueAt(rounds[1], { left: 0, right: 1 }), true), 3);
+  assert.equal(pointsFor(clock, all, false), 0);
   assert.deepEqual([12, 11, 10, 8, 7, 4, 3].map(bertStars), [3, 3, 2, 2, 1, 1, 0]);
+});
+
+// Every set of clues a player can have in front of them, for every round.
+const states = rounds.flatMap((round) => Array.from({ length: round.left.length + 1 }, (_, left) => Array.from({ length: round.right.length + 1 }, (_, right) => ({ round, clues: clueAt(round, { left, right }) }))).flat()).filter(({ clues }) => clues.length);
+
+test("no run of guesses can pass the maximum, and an early lucky guess earns 1 point", () => {
+  assert.equal(rounds.reduce((sum, round) => sum + Math.max(...states.filter((s) => s.round === round).map((s) => pointsFor(round, s.clues, true))), 0), maxPoints);
+  // The run from the play review: one clue a round, always guessing right, used to score 15 of 12.
+  const lucky = [["left", 0], ["right", 1], ["right", 2], ["right", 3], ["right", 4]].reduce((sum, [side, i]) => sum + pointsFor(rounds[i], clueAt(rounds[i], { left: 0, right: 0, [side]: 1 }), true), 0);
+  assert.equal(lucky, 1 + 3 + 3 + 1 + 1);
+});
+
+test("when a word passes 60% it is always the right one, so the hint never points at a wrong word", () => {
+  for (const { round, clues } of states) if (settled(round, clues)) assert.ok(chances(round, clues)[round.choices.indexOf(round.answer)] >= SURE);
+});
+
+test("a wrong guess is told about its own word and a clue that really counts against it", () => {
+  for (const { round, clues } of states) for (const [i, choice] of round.choices.entries()) if (choice !== round.answer) {
+    const text = whyNot(round, clues, choice), named = [...round.left, ...round.right].filter((clue) => text.includes(clue.text));
+    assert.ok(text.startsWith(`You chose “${choice}”`));
+    assert.equal(named.length, 1);
+    assert.ok(named[0].odds[i] < named[0].odds[round.choices.indexOf(round.answer)] / 2, `${choice}: ${named[0].text}`);
+    assert.equal(text.includes("had not revealed"), !clues.includes(named[0]));
+  }
+  for (const round of rounds) assert.ok(round.right.includes(deciding(round)));
+});
+
+test("the result line matches the play", () => {
+  const g = (points, settled = true, clues = 1) => ({ choice: "", clues, points, settled });
+  assert.match(bertDetail([g(2), g(3), g(3), g(2), g(2)]), /^You stopped as soon/);
+  assert.match(bertDetail([g(1), g(3), g(3), g(2), g(2)]), /more clues than you needed/);
+  assert.match(bertDetail([g(0, false), g(3), g(3), g(2), g(2)]), /^1 miss came/);
+  assert.match(bertDetail([g(0, false), g(0, false), g(3), g(2), g(2)]), /^2 misses came/);
+  assert.match(bertDetail([g(1, false), g(3), g(3), g(2), g(2)]), /^1 right guess was lucky/);
+  assert.match(bertDetail([g(0), g(3), g(3), g(2), g(2)]), /longest bar/);
 });

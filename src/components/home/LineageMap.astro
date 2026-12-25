@@ -1,0 +1,182 @@
+---
+// The lineage as a transit map. map-layout.ts computes every position from the data; this file prints them.
+// One ordered list of links carries the content. The lines behind it are decoration, drawn once per layout, and
+// CSS shows the layout that fits: "tall" below 1024px, then two wide ones.
+import { chapterMeta } from "../../lib/chapter-meta";
+import { parentsOf, stops, threads, type Link } from "../../lib/lineage";
+import { localeFromPath, normalize, type Messages } from "../../i18n/core";
+import { activeThreads, tallLayout, wideLayout } from "./map-layout";
+import { eraGroups } from "./eras";
+
+// Names are translated after this renders, so measure the words the reader will see.
+const locale = localeFromPath(Astro.url.pathname);
+const catalogs = import.meta.glob<{ text: Messages }>("../../i18n/{ar,zh}/{common,shared-*}.json", { eager: true, import: "default" });
+const messages = Object.fromEntries(Object.entries(catalogs).filter(([file]) => file.includes(`/${locale}/`))
+  .flatMap(([, catalog]) => Object.entries(catalog.text)).map(([key, value]) => [normalize(key), value]));
+const shown = (text: string) => (Object.hasOwn(messages, text) ? messages[text]! : text);
+
+const threadOf = new Map(threads.map((thread) => [thread.id, thread]));
+const nameOf = (slug: string) => stops.find((stop) => stop.slug === slug)!.short ?? chapterMeta.find((meta) => meta.slug === slug)!.title;
+const eraStart = new Map(eraGroups.map((era) => [era.stops[0]!.number - 1, era]));
+const names = { title: (slug: string) => shown(nameOf(slug)), threadLabel: (id: (typeof threads)[number]["id"]) => shown(threadOf.get(id)!.label) };
+const tall = tallLayout({ step: 66, pitch: 17, eraStarts: [...eraStart.keys()], eraSize: 52 });
+// Each wide map is drawn for the narrowest page it appears on; home.css has the matching breakpoints.
+const wide = [
+  { id: "medium", ...wideLayout({ width: 960, titleSize: 12, ...names }) },
+  { id: "large", ...wideLayout({ width: 1136, titleSize: 13, ...names }) },
+];
+const drawings = [{ id: "tall", width: tall.breadth, height: tall.length, stretches: tall.stretches }, ...wide.map((map) => ({ id: map.id, width: map.length, height: map.breadth, stretches: map.stretches }))];
+const threadColour = (id: string) => `--thread:var(--thread-${id})`;
+const px = (value: number) => `${Math.round(value * 10) / 10}px`;
+
+const stations = chapterMeta.map((meta, index) => {
+  const at = tall.stations[index]!, parents = parentsOf(meta.slug);
+  const style = [
+    `--tall-x:${px(at.v0)};--tall-y:${px(at.u)};--tall-w:${px(at.v1 - at.v0)}`,
+    ...wide.map(({ id, length, stations }) => {
+      const { u, v0, v1, label, align } = stations[index]!;
+      return `--${id}-x:${((u / length) * 100).toFixed(3)}%;--${id}-y:${px(v0)};--${id}-h:${px(v1 - v0)};--${id}-name-x:${px(label.u0 - u)};--${id}-name-y:${px(label.v0 - v0)};--${id}-name-w:${px(label.u1 - label.u0)};--${id}-align:${align}`;
+    }),
+  ].join(";");
+  const kinds = [
+    { kind: "built-on", label: "Inherited from", note: undefined },
+    { kind: "echo", label: "Echoes", note: "Our comparison, not a known influence." },
+  ].map((group) => ({ ...group, links: parents.filter((link: Link) => link.kind === group.kind) })).filter((group) => group.links.length > 0);
+  return { ...meta, ...stops[index]!, short: nameOf(meta.slug), style, kinds, era: eraStart.get(index), parents: parents.map((link) => link.from).join(" ") };
+});
+const size = [`--tall-width:${px(tall.breadth)};--tall-height:${px(tall.length)}`, ...wide.map((map) => `--${map.id}-height:${px(map.breadth)}`)].join(";");
+---
+<section class="map-section" id="timeline" aria-labelledby="map-title">
+  <div class="map-inner">
+    <div class="map-head">
+      <div>
+        <h2 id="map-title">How one idea led to the next.</h2>
+        <p>Each line is one question that people kept working on. Each station is a game.</p>
+      </div>
+      <p class="map-count" data-progress-count>{`You've played 0 / ${chapterMeta.length}`}</p>
+    </div>
+    <ul class="map-threads">
+      {activeThreads.map((thread) => <li style={threadColour(thread.id)}><p class="map-thread-name">{thread.label}</p><p>{thread.question}</p></li>)}
+    </ul>
+    <div class="map-stage">
+      <p class="map-prompt">Pick a station to see what it inherited and what it left unsolved.</p>
+      <ul class="map-legend">
+        <li><svg viewBox="0 0 44 16" aria-hidden="true"><path class="map-line is-built-on" d="M0 8H44" /></svg><p>A later paper cites or uses an earlier one.</p></li>
+        <li><svg viewBox="0 0 44 16" aria-hidden="true"><path class="map-line is-echo" d="M0 8H44" /></svg><p>Our comparison, not a known influence.</p></li>
+        <li><span class="map-legend-dot is-interchange" aria-hidden="true"></span><p>Two or more questions meet.</p></li>
+        <li><span class="map-legend-dot is-done" aria-hidden="true">✓</span><p>A game you finished.</p></li>
+      </ul>
+      <div class="map-canvas" style={size}>
+        {drawings.map((drawing) => <svg class={`map-lines is-${drawing.id}`} viewBox={`0 0 ${drawing.width} ${drawing.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          {drawing.stretches.map((stretch) => <path class:list={["map-line", stretch.thread ? "is-thread" : "is-connector", `is-${stretch.kind}`]} style={stretch.thread && threadColour(stretch.thread)} data-links={stretch.links} d={stretch.d} />)}
+        </svg>)}
+        {wide.map((map) => <div class={`map-plates is-${map.id}`} aria-hidden="true">
+          {map.pills.map((pill) => <span style={`${threadColour(pill.thread)};inset-inline-end:${(100 - (pill.u / map.length) * 100).toFixed(3)}%;inset-block-start:${px(pill.v)}`}>{threadOf.get(pill.thread)!.label}</span>)}
+        </div>)}
+        <ol class="map-stations">
+          {stations.map((stop) => <li class="map-stop" style={stop.style} data-stop={stop.slug} data-parents={stop.parents}>
+            {stop.era && <div class="map-era"><span>{stop.era.label}</span> <span>{stop.era.years}</span></div>}
+            <a href={`/chapters/${stop.slug}/#play`} data-progress={stop.slug}>
+              <span class="map-dot" aria-hidden="true"><span>✓</span></span>
+              <span class="map-name">
+                <time>{stop.year}</time>
+                {stop.short !== stop.title && <span class="map-name-short">{stop.short}</span>}
+                <span class:list={["map-name-full", { "is-only": stop.short === stop.title }]}>{stop.title}</span>
+                <span class="map-name-threads">{stop.threads.map((id) => <span>{threadOf.get(id)!.label}</span>)}</span>
+              </span>
+              <span class="screen-reader-only map-done">Completed</span>
+            </a>
+            <div class="map-detail screen-reader-only">
+              {stop.kinds.map((group) => <div data-kind={group.kind} style={`--parents:${group.links.length}`}>
+                <p class="map-detail-label">{group.label}</p>
+                {group.note && <p class="map-detail-note">{group.note}</p>}
+                <ul>{group.links.map((link) => { const parent = chapterMeta.find((meta) => meta.slug === link.from)!; return <li><div class="map-detail-from"><bdi dir="ltr">{parent.year}</bdi> <span>{parent.title}</span></div><p>{link.gave}</p></li>; })}</ul>
+              </div>)}
+              <div class="map-detail-leaves"><p class="map-detail-label">Left unsolved</p><p>{stop.leaves}</p></div>
+            </div>
+          </li>)}
+        </ol>
+      </div>
+      <div class="map-panel">
+        <div class="map-card" role="group" aria-label="Selected station" hidden>
+          <div class="map-card-head">
+            <p class="map-card-year"></p>
+            <p class="map-card-title"></p>
+            <a class="game-btn is-primary" href={`/chapters/${chapterMeta[0]!.slug}/#play`}>Play</a>
+            <button type="button" class="game-btn map-close" aria-label="Close">×</button>
+          </div>
+          <div class="map-card-body"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+// A click, a tap or the keyboard focus selects a station: it lights everything the idea came from and led to, and opens
+// the panel, whose Play button starts the game. Pointing only lights the lines. Without this script the map is still a
+// list of working links.
+const stage = document.querySelector<HTMLElement>(".map-stage")!;
+const stops = new Map([...stage.querySelectorAll<HTMLElement>("[data-stop]")].map((node) => [node.dataset.stop!, node]));
+const lines = [...stage.querySelectorAll<SVGPathElement>("[data-links]")];
+const panel = stage.querySelector<HTMLElement>(".map-panel")!, card = panel.querySelector<HTMLElement>(".map-card")!;
+const parents = new Map([...stops].map(([slug, node]) => [slug, node.dataset.parents!.split(" ").filter(Boolean)]));
+const children = new Map([...stops.keys()].map((slug) => [slug, [...stops.keys()].filter((other) => parents.get(other)!.includes(slug))]));
+function reach(slug: string, next: Map<string, string[]>, found = new Set<string>()) {
+  for (const other of next.get(slug)!) if (!found.has(other)) { found.add(other); reach(other, next, found); }
+  return found;
+}
+let current = "", pointer = "";
+
+function light(slug: string) {
+  const before = slug ? reach(slug, parents).add(slug) : new Set<string>(), after = slug ? reach(slug, children).add(slug) : new Set<string>();
+  stage.classList.toggle("is-tracing", !!slug);
+  for (const [other, node] of stops) {
+    node.classList.toggle("is-lit", before.has(other) || after.has(other));
+    node.classList.toggle("is-current", other === slug);
+  }
+  for (const line of lines) line.classList.toggle("is-lit", line.dataset.links!.split(" ").some((link) => {
+    const [from, to] = link.split(">") as [string, string];
+    return (before.has(from) && before.has(to)) || (after.has(from) && after.has(to));
+  }));
+}
+function select(slug: string) {
+  if (slug === current) return;
+  current = slug;
+  light(slug);
+  card.hidden = !slug;
+  if (!slug) return;
+  const stop = stops.get(slug)!, link = stop.querySelector("a")!;
+  card.querySelector(".map-card-year")!.replaceChildren(stop.querySelector("time")!.cloneNode(true));
+  card.querySelector(".map-card-title")!.replaceChildren(...stop.querySelector(".map-name-full")!.cloneNode(true).childNodes);
+  card.querySelector("a")!.href = link.href;
+  const body = card.querySelector(".map-card-body")!;
+  body.replaceChildren(...stop.querySelector(".map-detail")!.cloneNode(true).childNodes);
+  body.scrollTop = 0;
+  // The panel covers the bottom of the screen, so keep the chosen station and its name above it.
+  const bottom = Math.max(...[link, ...link.querySelectorAll(".map-dot, .map-name")].map((node) => node.getBoundingClientRect().bottom));
+  const hidden = bottom + 16 - panel.getBoundingClientRect().top;
+  if (hidden > 0) scrollBy({ top: hidden, behavior: "instant" });
+}
+const stationOf = (target: EventTarget | null) => (target as Element | null)?.closest<HTMLElement>(".map-stop a")?.parentElement?.dataset.stop;
+
+addEventListener("pointerdown", (event) => {
+  pointer = event.pointerType;
+  if (current && !stage.contains(event.target as Node)) select("");
+}, true);
+addEventListener("keydown", (event) => { pointer = ""; if (event.key === "Escape") select(""); }, true);
+stage.addEventListener("pointerover", (event) => { if (event.pointerType === "mouse" && !current) light(stationOf(event.target) ?? ""); });
+stage.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse" && !current) light(""); });
+stage.addEventListener("focusin", (event) => { const slug = stationOf(event.target); if (slug && !pointer) select(slug); });
+stage.addEventListener("focusout", (event) => { if (event.relatedTarget && !stage.contains(event.relatedTarget as Node)) select(""); });
+stage.addEventListener("click", (event) => {
+  // The first press shows the station and a second one follows its link. The quick second half of a double click does
+  // not count, and neither does a click that asks for a new tab. Enter comes without a pointer: focus already showed it.
+  const slug = stationOf(event.target);
+  if (!slug || !pointer || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (slug !== current || (pointer === "mouse" && event.detail > 1)) event.preventDefault();
+  select(slug);
+});
+// The panel is a sheet over the page: it closes once the map is out of view.
+new IntersectionObserver(([entry]) => { if (!entry!.isIntersecting) select(""); }).observe(stage);
+card.querySelector("button")!.addEventListener("click", () => { const link = stops.get(current)?.querySelector("a"); select(""); pointer = "mouse"; link?.focus({ preventScroll: true }); });
+</script>

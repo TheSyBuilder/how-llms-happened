@@ -1,0 +1,17 @@
+---
+// Read from the vector lines of Figure 2 in Bahdanau et al. (arXiv 1409.0473v7), one value every five words.
+const at = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 59];
+const lines = [
+  { id: 'look', label: ['looks back'], values: [20.8, 24.7, 26.3, 26.9, 27.6, 27.5, 26.5, 26.8, 26.7, 26.2, 26.4, 26.4] },
+  { id: 'fixed', label: ['one summary'], values: [18.6, 21.1, 22.4, 22.5, 20.9, 19, 16.8, 13.9, 10.4, 9, 7.5, 6.5] },
+];
+const x = (words: number) => 44 + words * 5, y = (bleu: number) => 266 - bleu * 8;
+---
+<figure class="idea-diagram sequence-diagram paper-figure"><svg viewBox="0 0 500 320" role="img" aria-labelledby="length-title length-desc">
+<title id="length-title">Translation score against sentence length</title>
+<desc id="length-desc">With attention the score stays near 26 to 28 from 15 to 59 words. With one fixed summary it peaks near 22 at 20 words and falls to about 6 at 59 words.</desc>
+{[0, 10, 20, 30].map(bleu => <g><path class="grid" d={`M44 ${y(bleu)}H340`}/><text class="diagram-small" x="36" y={y(bleu) + 6} text-anchor="end">{bleu}</text></g>)}
+{[10, 30, 50].map(words => <text class="diagram-small" x={x(words)} y="284" text-anchor="middle">{words}</text>)}
+<text class="diagram-small" x="194" y="308" text-anchor="middle">words in the sentence</text><text class="diagram-small" x="4" y="8">BLEU</text>
+{lines.map(line => <g class={`line-${line.id}`}><path d={`M${line.values.map((bleu, i) => `${x(at[i]!)} ${y(bleu)}`).join('L')}`}/>{line.values.map((bleu, i) => <circle cx={x(at[i]!)} cy={y(bleu)} r="4"/>)}<text x="350" y={y(line.values.at(-1)!) + 6}>{line.label[0]}</text></g>)}
+</svg><figcaption>Approximate values read off Figure 2 of the paper, for the two models trained on sentences of up to 50 words. BLEU scores overlap with a human translation. The version with attention also read the source in both directions, so attention is not the only difference. When it was trained only on sentences of up to 30 words, it fell away on longer ones too.</figcaption></figure>

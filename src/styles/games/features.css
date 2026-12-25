@@ -1,0 +1,109 @@
+.feat-game { display:grid; gap:14px; }
+.chapter-page .feat-game .goal-bar { margin-block-end:0; }
+.feat-game p { margin:0; }
+.feat-title { margin:0; font:700 clamp(22px, 3.4vw, 30px)/1.2 var(--display); letter-spacing:-.02em; }
+.feat-title:focus { outline:none; }
+.idea-0 { --idea:var(--era-counting); }
+.idea-1 { --idea:var(--era-memory); }
+.idea-2 { --idea:var(--era-attention); }
+.idea-3 { --idea:var(--era-scale); }
+.idea-4 { --idea:var(--era-chat); }
+
+.feat-pack { display:grid; gap:16px; }
+.feat-stage-plane, .feat-panel, .feat-trained { display:grid; gap:12px; align-content:start; min-inline-size:0; }
+.feat-stage-plane { inline-size:100%; max-inline-size:480px; margin-inline:auto; }
+.feat-help { color:var(--muted); font-size:14px; line-height:1.45; }
+
+.feat-plane { display:block; inline-size:100%; block-size:auto; aspect-ratio:1; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+.feat-plane path, .feat-plane circle, .feat-plane rect { vector-effect:non-scaling-stroke; }
+.feat-ring { fill:none; stroke:var(--line); stroke-width:1.5; }
+.feat-axis { stroke:var(--line); stroke-width:1.5; }
+.feat-axis-name { fill:var(--muted); font:500 11px var(--body); }
+.feat-centre { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-dasharray:3 4; }
+.feat-arrow path { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
+.feat-arrow circle { fill:var(--idea); stroke:var(--ink); stroke-width:2; }
+.feat-arrow text { fill:var(--on-accent); font-family:var(--display); font-weight:700; }
+.feat-arrow.is-faint path { stroke:none; }
+.feat-handle { cursor:grab; touch-action:none; }
+.feat-handle.is-held { cursor:grabbing; }
+.feat-handle:focus { outline:none; }
+.feat-handle:focus-visible .feat-hit, .feat-handle.is-held .feat-hit { stroke:var(--deep); stroke-width:3; }
+.feat-hit { fill:transparent; }
+.feat-trail { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-dasharray:2 4; pointer-events:none; }
+.feat-sum { fill:var(--ink); stroke:var(--surface); stroke-width:1.5; pointer-events:none; }
+
+.feat-lock { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:end; gap:14px; }
+.feat-lock .game-meter-label b { font-size:18px; }
+@media (hover:none) and (pointer:coarse) { .feat-keys { display:none; } }
+.feat-rows { display:grid; gap:6px; }
+.feat-key { display:flex; gap:14px; align-items:center; color:var(--muted); font-size:13px; }
+.feat-key span { display:inline-flex; align-items:center; gap:5px; }
+.feat-key i { display:block; inline-size:14px; block-size:12px; }
+.feat-key .is-in { inline-size:4px; block-size:16px; background:var(--ink); }
+.feat-key .is-out { background:var(--muted); }
+.feat-key-end { margin-inline-start:auto; padding-inline-end:46px; }
+.feat-row { display:grid; grid-template-columns:30px 82px minmax(0, 1fr) 44px 44px; gap:8px; align-items:center; min-block-size:44px; }
+.feat-badge { display:inline-grid; place-items:center; flex:none; inline-size:30px; block-size:30px; background:var(--idea); color:var(--on-accent); border:2px solid var(--ink); border-radius:50%; font:700 16px/1 var(--display); }
+.feat-name { font:600 15px/1.2 var(--display); }
+.feat-name small { display:block; color:var(--muted); font:400 12px/1.3 var(--body); }
+.feat-track { position:relative; display:block; block-size:22px; background:var(--paper); border:2px solid var(--ink); border-radius:5px; }
+.feat-track .is-out { position:absolute; inset-block:0; inset-inline-start:0; inline-size:calc(var(--value) * 100%); background:var(--idea); }
+.feat-track .is-in { position:absolute; inset-block:-6px; inset-inline-start:calc(var(--value) * 100% - 2px); inline-size:4px; background:var(--ink); }
+.feat-pct { font:600 15px var(--display); font-variant-numeric:tabular-nums; text-align:end; }
+.feat-toggle { inline-size:44px; block-size:44px; background:none; color:var(--ink); border:0; border-radius:50%; font:700 22px/1 var(--display); cursor:pointer; }
+.feat-toggle:hover { background:var(--line); }
+.feat-row.is-left .feat-badge { background:none; color:var(--ink); border-style:dashed; }
+.feat-actions { display:flex; flex-wrap:wrap; gap:10px; }
+
+.feat-progress { display:flex; align-items:end; gap:14px; }
+.feat-progress .game-meter { flex:1; }
+.feat-pair { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px 16px; }
+.feat-pair figure { display:grid; gap:6px; align-content:start; margin:0; }
+.feat-pair figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; margin:0; color:var(--ink); font-size:14px; }
+.feat-verdict { display:grid; gap:10px; max-inline-size:68ch; }
+.feat-verdict .game-btn { justify-self:start; }
+.feat-says { font:600 clamp(18px, 2.4vw, 22px)/1.35 var(--display); }
+
+.feat-dots circle { fill:var(--muted); opacity:.65; }
+.feat-dots .is-lit { fill:var(--accent); stroke:var(--ink); stroke-width:1.5; opacity:1; }
+.feat-probe { stroke:var(--ink); stroke-width:3; pointer-events:none; }
+.feat-knob { fill:var(--accent); stroke:var(--ink); stroke-width:2.5; cursor:grab; touch-action:none; }
+.feat-cut { stroke:var(--ink); stroke-width:1.5; stroke-dasharray:5 5; pointer-events:none; }
+.feat-pin { stroke:var(--deep); stroke-width:6; }
+.feat-entry { fill:none; stroke:var(--ink); stroke-width:5; stroke-linecap:round; }
+.feat-range { display:grid; gap:2px; font-size:14px; }
+.feat-range input { inline-size:100%; min-block-size:44px; margin:0; accent-color:var(--deep); }
+.feat-list { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:6px 12px; align-items:center; margin:0; font-size:14px; }
+.feat-list dt { font-weight:600; }
+.feat-list dd { display:grid; grid-template-columns:minmax(0, 1fr) 96px; gap:8px; align-items:center; min-block-size:28px; margin:0; }
+.feat-list.is-wide dd { grid-template-columns:minmax(0, 1fr); }
+.feat-list dd.is-empty { color:var(--muted); }
+.feat-share { display:flex; overflow:hidden; block-size:26px; border:2px solid var(--ink); border-radius:6px; }
+.feat-share i { display:grid; place-items:center; min-inline-size:0; flex-basis:0; background:var(--idea); color:var(--on-accent); font:700 13px/1 var(--display); }
+.feat-share i + i { border-inline-start:2px solid var(--ink); }
+.feat-entries { display:grid; gap:5px; margin:0; padding:0; list-style:none; }
+.feat-entries li { display:grid; grid-template-columns:minmax(0, 1fr) 42px; gap:8px; align-items:center; }
+.feat-entries small, .feat-list small { color:var(--muted); font-size:13px; line-height:1.2; }
+
+.feat-pick { display:flex; flex-wrap:wrap; gap:8px; }
+.feat-pick button { display:inline-flex; align-items:center; gap:8px; min-block-size:48px; padding:6px 14px 6px 8px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius-pill); font:600 16px/1.2 var(--display); cursor:pointer; }
+.feat-pick button[aria-pressed="true"] { box-shadow:inset 0 0 0 3px var(--deep); }
+.feat-pick small { display:block; color:var(--muted); font:400 12px/1.3 var(--body); }
+.feat-silent { fill:var(--line); }
+.feat-push { stroke:var(--idea); stroke-width:9; stroke-linecap:round; }
+.feat-rows.is-calls .feat-row { grid-template-columns:30px 70px minmax(0, 1fr) 40px 74px; }
+.feat-calls { grid-column:3 / -1; display:grid; grid-template-columns:1fr 1fr; }
+.feat-calls button { min-block-size:44px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); font:600 15px var(--display); cursor:pointer; }
+.feat-calls button:first-child { border-start-start-radius:22px; border-end-start-radius:22px; }
+.feat-calls button:last-child { border-inline-start:0; border-start-end-radius:22px; border-end-end-radius:22px; }
+.feat-calls button[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+.feat-row small.is-right { color:var(--good); }
+.feat-row small.is-wrong { color:var(--bad); }
+.feat-row > small { font-size:13px; font-weight:600; }
+
+@media (min-width:760px) { .feat-pack { grid-template-columns:minmax(0, 1.05fr) minmax(0, 1fr); gap:28px; } }
+@media (max-width:640px) {
+ .is-packing .feat-plane { max-inline-size:280px; margin-inline:auto; }
+ .feat-list:not(.is-wide) dd { grid-template-columns:minmax(0, 1fr) 84px; }
+ .feat-rows.is-calls .feat-row { grid-template-columns:30px 64px minmax(0, 1fr) 36px 70px; gap:6px; }
+}

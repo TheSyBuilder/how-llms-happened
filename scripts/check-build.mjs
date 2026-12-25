@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { catalogHas, loadTranslator, propStrings, runtimeStrings } from "./lib/runtime-strings.mjs";
 
 const distRoot = resolve("dist");
 const base = (process.env.SITE_BASE || "").replace(/\/$/, "");
@@ -50,7 +51,6 @@ const files = walk(distRoot);
 const htmlFiles = files.filter((path) => path.endsWith(".html"));
 const failures = [];
 const routes = [];
-const corpus = JSON.parse(readFileSync(resolve("data/corpus.json"), "utf8"));
 const documentCache = new Map();
 function documentAnchors(path) {
   if (!documentCache.has(path)) {
@@ -124,6 +124,63 @@ function checkRuntimeData() {
   });
 }
 
+// A page carries only the translations it needs. Each string its scripts can show must be in that payload if any
+// catalog of the language translates it; otherwise the reader gets English after a click. Copy the entry into the
+// chapter's own catalog to fix a failure.
+const translator = loadTranslator(readFileSync(resolve("src/i18n/core.ts"), "utf8"));
+// The same English with another meaning elsewhere, so a copy would be wrong. These need their own translation.
+const otherMeaning = {
+  "sequence-to-sequence": ["On"], // the first word of a sentence to translate; induction-heads has a switch that is on
+  dpo: ["Labels"], // the labels themselves; pretraining counts them
+  reasoning: ["Both"], // both of two bets; the transformer chapter means half each
+  speech: ["Both"], // sound and language together; the transformer chapter means half each
+  elman: ["Guess"], // a label on the prediction; the word-vectors chapter has a button that says to guess
+  "open-models": ["7 bits"], // precision; zero-counts measures information
+  now: ["7 bits"], // precision, as in open-models
+  "word-vectors": ["Add"], // arithmetic; the tokens chapter adds an item
+};
+const stringsOf = new Map();
+const catalogs = {};
+for (const locale of ["zh", "ar"]) {
+  const directory = resolve("src/i18n", locale);
+  catalogs[locale] = readdirSync(directory).map((file) => ({ name: file.slice(0, -".json".length), text: JSON.parse(readFileSync(join(directory, file), "utf8")).text }));
+}
+function stringsIn(key, read) {
+  if (!stringsOf.has(key)) stringsOf.set(key, runtimeStrings(read()));
+  return stringsOf.get(key);
+}
+function lostTranslations(route, html, assetPaths, inlineScripts) {
+  const [, locale, slug] = route.match(/^\/(zh|ar)\/(?:chapters\/([^/]+)\/)?/) ?? [];
+  const payload = html.match(/<script[^>]*id="locale-messages"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  if (!locale || !payload) return [];
+  const isOwn = ({ name }) => name === slug || name === "common" || name.startsWith("shared-");
+  const merge = (list) => Object.assign({}, ...list.map(({ text }) => text));
+  const own = catalogHas(merge(catalogs[locale].filter(isOwn)), true);
+  const other = catalogHas(merge(catalogs[locale].filter((catalog) => !isOwn(catalog))), false);
+  const translate = translator(JSON.parse(payload)), lost = new Set();
+  // Merged as in server.ts. A looser template can catch a string whose own entry is missing and leave English in its slot.
+  const byName = (names) => merge(catalogs[locale].filter(({ name }) => names(name)));
+  const complete = translator({ ...byName((name) => name.startsWith("shared-")), ...byName((name) => name === slug), ...byName((name) => name === "common") });
+  const isLost = (text) => (translate(text) === text ? own(text) || (other(text) && !otherMeaning[slug]?.includes(text)) : translate(text) !== complete(text));
+  const candidates = [
+    { strings: propStrings(html), pieces: [], chapters: [], eras: [] },
+    ...[...assetPaths].map((path) => stringsIn(path, () => readFileSync(path, "utf8"))),
+    ...inlineScripts.map((source) => stringsIn(source, () => source)),
+  ];
+  // A piece is lost when the string around it is translated and still has the English piece in one of its slots.
+  const leftIn = (text, whole) => translate(whole) !== whole && translate(whole).includes(text.trim());
+  // A chapter's result card shows its own title and era, the next title, and the title of its data-answer chapter.
+  const answer = html.match(/\sdata-answer="([^"]+)"/)?.[1];
+  for (const { strings, pieces, chapters, eras } of candidates) {
+    const at = chapters.findIndex((chapter) => chapter.slug === slug);
+    const seen = at < 0 ? chapters : chapters.filter((chapter, i) => i === at || i === at + 1 || chapter.slug === answer);
+    const labels = at < 0 ? eras : eras.filter((era) => era === eras.find(({ to }) => chapters[at].year <= to));
+    for (const text of [...strings, ...seen.map(({ title }) => title), ...labels.map(({ label }) => label)]) if (isLost(text)) lost.add(text);
+    for (const { text, wholes } of pieces) if (isLost(text) && wholes.some((whole) => leftIn(text, whole))) lost.add(text);
+  }
+  return [...lost];
+}
+
 for (const htmlPath of htmlFiles) {
   const html = readFileSync(htmlPath, "utf8");
   const route = routeForFile(htmlPath);
@@ -159,6 +216,8 @@ for (const htmlPath of htmlFiles) {
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .filter((match) => !/\ssrc=/.test(match[0]))
     .map((match) => match[1]);
+  const executable = inlineScripts.filter((source) => !source.startsWith("{"));
+  for (const text of lostTranslations(route, html, assetPaths, executable)) failures.push(`${route} can show "${text}" untranslated: a catalog has it, but the page payload does not.`);
   const compressedClientBytes = [...assetPaths]
     .reduce((total, assetPath) => total + gzipSync(readFileSync(assetPath)).byteLength, 0)
     + inlineScripts.reduce((total, source) => total + gzipSync(source).byteLength, 0);
@@ -170,22 +229,6 @@ for (const htmlPath of htmlFiles) {
   const anchors = new Set(ids);
   if (anchors.size !== ids.length) failures.push(`${route} contains duplicate element IDs.`);
   const compressedHtmlBytes = gzipSync(html).byteLength;
-  if (/^\/journeys\/encoder-decoder-alignment\//.test(route)) {
-    if (compressedClientBytes !== 0) failures.push(`${route} must retain the complete static alignment treatment without client JavaScript.`);
-    if (compressedHtmlBytes > 512 * 1024) failures.push(`${route} exceeds the 512 KiB compressed HTML budget.`);
-  }
-  if (/^\/atlas\//.test(route)) {
-    if (compressedClientBytes !== 0) failures.push(`${route} must ship zero atlas client JavaScript.`);
-    if (compressedHtmlBytes > 512 * 1024) failures.push(`${route} exceeds the 512 KiB compressed HTML budget.`);
-    if (route === "/atlas/beginner/" || route === "/atlas/expert/") {
-      if ((html.match(/\sdata-work-id="/g) ?? []).length !== corpus.works.length) failures.push(`${route} omits or duplicates corpus works.`);
-      for (const claim of corpus.claims) if (!anchors.has(`claim-${claim.id}`)) failures.push(`${route} omits claim ${claim.id}.`);
-    }
-    if (route === "/atlas/evidence/") {
-      for (const relation of corpus.relationships) if (!anchors.has(`relation-${relation.id}`)) failures.push(`${route} omits relationship ${relation.id}.`);
-      for (const source of corpus.sources) if (!anchors.has(`source-${source.id}`)) failures.push(`${route} omits source ${source.id}.`);
-    }
-  }
   for (const match of html.matchAll(/\shref="([^"]+)"/g)) {
     const href = match[1];
     if (!href.startsWith("/") && !href.startsWith("#")) continue;
@@ -212,22 +255,6 @@ for (const htmlPath of htmlFiles) {
 }
 
 checkRuntimeData();
-
-const katzFixturePath = resolve("data/fixtures/katz-probability-mass.json");
-const katzFixtureBytes = existsSync(katzFixturePath) ? readFileSync(katzFixturePath).byteLength : 0;
-if (katzFixtureBytes > 10 * 1024) {
-  failures.push(`Katz fixture is ${katzFixtureBytes} bytes; budget is 10240.`);
-}
-const kneserFixturePath = resolve("data/fixtures/kneser-ney-context-coverage.json");
-const kneserFixtureBytes = existsSync(kneserFixturePath) ? readFileSync(kneserFixturePath).byteLength : 0;
-if (kneserFixtureBytes > 5 * 1024) {
-  failures.push(`Kneser–Ney fixture is ${kneserFixtureBytes} bytes; budget is 5120.`);
-}
-const chenFixturePath = resolve("data/fixtures/chen-goodman-interpolation-discounts.json");
-const chenFixtureBytes = existsSync(chenFixturePath) ? readFileSync(chenFixturePath).byteLength : 0;
-if (chenFixtureBytes > 6 * 1024) {
-  failures.push(`Chen–Goodman fixture is ${chenFixtureBytes} bytes; budget is 6144.`);
-}
 
 // Social cards: home plus every live chapter page (one without the "is-coming" marker) needs a
 // 1200 × 630 PNG under 300 KB at /og/<slug>.png.
@@ -259,9 +286,6 @@ const report = {
   maxOgImageBytes: Math.max(0, ...ogImages.map((image) => image.bytes)),
   routeCount: routes.length,
   unresolvedReferenceCount: failures.length,
-  katzFixtureBytes,
-  kneserFixtureBytes,
-  chenFixtureBytes,
   routes: routes.sort((left, right) => left.route.localeCompare(right.route)),
 };
 

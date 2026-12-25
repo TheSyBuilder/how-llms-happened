@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createRequire} from './helpers/component-require.mjs';
 import test from 'node:test';
-import ts from 'typescript';
-const base=createRequire(import.meta.url);
-// The game kit, progress store and stylesheets are not needed to test the models and scoring.
-const require=id=>id.endsWith('.css')||id.includes('/game/')||id.endsWith('/progress')?{}:base(id);
-function load(name) {
-  const source=readFileSync(new URL(`../src/components/sequence/${name}.tsx`,import.meta.url),'utf8');
-  const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'preact'}});
-  const result={}; new Function('require','exports',outputText)(require,result);return result;
-}
-const graves=load('GravesToy'),encoder=load('EncoderToy'),attention=load('SourceAttentionToy');
+import * as graves from '../src/components/sequence/letters.ts';
+import * as note from '../src/components/sequence/note.ts';
+import * as attention from '../src/components/sequence/alignments.ts';
+import * as pen from '../src/components/sequence/pen.ts';
 const sum=values=>values.reduce((a,b)=>a+b,0);
 const entropy=items=>-sum(items.map(([,p])=>p>0?p*Math.log(p):0));
 
@@ -53,7 +45,9 @@ test('a line scores only when every word is real and long enough, and hotter lin
   assert.deepEqual(fake.invented,['zorbled']);
   assert.equal(graves.lineStars(7,1.5,false),0);
   assert.equal(graves.lineStars(5,1.5,true),0);
-  assert.equal(graves.lineStars(6,.5,true),1);
+  assert.equal(graves.lineStars(6,.8,true),1);
+  // Leaving the slider where it starts, or turning it down, earns nothing.
+  assert.equal(graves.lineStars(12,graves.startTemperature,true),0);assert.ok(graves.startTemperature<graves.braveFrom);
   assert.equal(graves.lineStars(6,1,true),2);
   assert.equal(graves.lineStars(7,1.4,true),2);
   assert.equal(graves.lineStars(8,1.1,true),2);
@@ -62,40 +56,78 @@ test('a line scores only when every word is real and long enough, and hotter lin
   assert.equal(best.line,'b');
   assert.equal(graves.quote('x'.repeat(200)).length,90);
 });
-test('the decoder keeps packed facts, fills gaps from its habits and can guess wrong',()=>{
-  const [fox,cat,dog]=encoder.sentences;
-  assert.equal(encoder.survivors(fox,['colour','who','action']),3);
-  assert.equal(encoder.survivors(fox,['who','time','colour']),4);
-  const wrong=encoder.decodeNote(cat,['colour','place','time']);
-  assert.deepEqual(wrong.find(item=>item.slot==='action'),{slot:'action',value:'sleeps',from:'guess'});
-  assert.ok(wrong.some(item=>item.slot==='place'&&item.from==='note'));
-  assert.equal(encoder.survivors(cat,['colour','action','time']),5);
-  // A note can hold only three facts, so extra packing is ignored.
-  assert.equal(encoder.survivors(dog,['size','colour','who','time']),encoder.survivors(dog,['size','colour','who']));
+test('one letter at a time: the pick follows the bars, joins the line, and ends it at a full stop',()=>{
+  assert.equal(graves.pickLetter([['a',.7],['b',.3]],.69),'a');
+  assert.equal(graves.pickLetter([['a',.7],['b',.3]],.71),'b');
+  assert.deepEqual(graves.feedBack('the ca','t'),{line:'the cat',ended:false});
+  assert.deepEqual(graves.feedBack('the cat','.'),{line:'the cat.',ended:true});
+  assert.deepEqual(graves.feedBack('the cat','\n'),{line:'the cat',ended:true});
 });
-test('the longest sentence cannot survive whole and star thresholds use the best possible total',()=>{
-  const best=encoder.sentences.map(encoder.bestSurvivors);
-  assert.deepEqual(best,[4,5,5]);
-  assert.equal(encoder.maxTotal,14);assert.equal(encoder.factTotal,15);
-  assert.deepEqual([14,13,12,11,10].map(encoder.telephoneStars),[3,2,1,1,0]);
-  assert.equal(encoder.sentenceText(encoder.sentences[0]),'The red fox runs at night.');
+test('the four-letter counter gives a closing bracket the same chance whether or not one is open',()=>{
+  const model=graves.trainCharModel(graves.bracketText),{open,plain}=graves.bracketLines;
+  assert.ok(open.includes('(')&&!plain.includes('('));
+  assert.equal(open.slice(-graves.order),plain.slice(-graves.order));
+  assert.equal(graves.closingChance(model,open),graves.closingChance(model,plain));
+  assert.ok(graves.closingChance(model,open)>.2);
 });
-test('attention rows are distributions and model links follow the strongest reads',()=>{
-  for(const pair of attention.pairs){
-    assert.equal(pair.weights.length,pair.fr.length);
-    for(const row of pair.weights){assert.equal(row.length,pair.en.length);assert.ok(Math.abs(sum(row)-1)<1e-9);}
+test('the note never grows, and the same packing blurs as sentences get longer',()=>{
+  const all=note.sentences.map(sentence=>note.factsOf(sentence).map((_,i)=>i));
+  const kept=note.sentences.map((sentence,i)=>note.scoreBack(note.readNote(sentence,all[i])).arrived);
+  assert.deepEqual(note.sentences.map(sentence=>note.factsOf(sentence).length),[4,7,16]);
+  assert.equal(note.factTotal,27);
+  note.sentences.forEach((sentence,i)=>{
+    assert.equal(note.writeNote(sentence,all[i]).length,note.noteSize);
+    assert.equal(note.sentenceText(sentence).split(' ').length,sentence.words);
+  });
+  assert.deepEqual(kept,[4,5,10]);
+});
+test('leaving out what the reader can guess keeps more words, and left-out surprises are missing',()=>{
+  const without=(sentence,words)=>note.factsOf(sentence).flatMap((fact,i)=>words.includes(fact.word)?[]:[i]);
+  const long=note.sentences[2],packed=without(long,['morning','letters','brown','mail carrier','cold']);
+  assert.equal(note.scoreBack(note.readNote(long,packed)).arrived,12);
+  const cat=note.sentences[1],back=note.readNote(cat,without(cat,['two','swims']));
+  assert.deepEqual([back[4].word,back[4].from],[undefined,'nothing']);
+  assert.deepEqual([back[2].word,back[2].from,back[2].right],['sleeps','habit',false]);
+});
+test('packing every word, or nothing, earns no stars, and trusting the reader earns them',()=>{
+  const play=(...left)=>sum(note.sentences.map((sentence,i)=>note.scoreBack(note.readNote(sentence,note.factsOf(sentence).flatMap((fact,at)=>left[i]===null||left[i].includes(fact.word)?[]:[at]))).points));
+  const cat=note.sentences[1];
+  assert.deepEqual(note.scoreBack(note.readNote(cat,[0,1,2,4,6])),{arrived:7,wrong:0,points:7});
+  assert.deepEqual(note.scoreBack(note.readNote(cat,[0,1,2,3,4,5,6])),{arrived:5,wrong:2,points:3});
+  assert.equal(play([],[],[]),11);assert.equal(note.noteStars(11),0);
+  assert.equal(note.noteStars(play(null,null,null)),0);
+  assert.equal(note.noteStars(play([],['lake','ducks'],['morning','brown','mail carrier','letters'])),3);
+  assert.ok(note.noteStars(play(['runs'],['cat','ducks'],['brown','mail carrier','letters']))>=1);
+  assert.deepEqual([20,19,17,16,14,13].map(note.noteStars),[3,2,2,1,1,0]);
+});
+test('a result with no stars names what the player did',()=>{
+  const facts=note.sentences.map(note.factsOf),pack=keep=>facts.map(list=>list.flatMap((fact,i)=>keep(fact,i)?[i]:[]));
+  assert.equal(note.packFault(pack((_,i)=>i===0)),'few');
+  assert.equal(note.packFault(pack(()=>true)),'many');
+  assert.equal(note.packFault(pack(fact=>fact.habit?.word===fact.word)),'wrong');
+});
+test('weights read from Figure 3 are shaped like its sentences and each row nearly sums to one',()=>{
+  for(const item of attention.alignments){
+    assert.equal(item.weights.length,item.fr.length);assert.equal(item.gloss.length,item.fr.length);
+    for(const row of item.weights){assert.equal(row.length,item.en.length);assert.ok(sum(row)>.94&&sum(row)<1.05);}
   }
-  assert.deepEqual(attention.modelLinks(attention.pairs[0]),['0-0','1-2','2-1']);
-  // "not" splits across n’ and pas; "do" has no partner.
-  const negation=attention.modelLinks(attention.pairs[2]);
-  assert.ok(negation.includes('1-2')&&negation.includes('3-2'));
-  assert.ok(!negation.some(key=>key.endsWith('-1')));
-  assert.equal(attention.maxAlignment,16);
+  const [area]=attention.alignments,looks=area.weights.slice(3,7).map((_,i)=>area.en[attention.heaviest(area,i+3)[0].i]);
+  assert.deepEqual(looks,['the','Area','Economic','European']);
 });
-test('link scoring rewards matches, charges extras and never goes negative',()=>{
-  const pair=attention.pairs[0];
-  assert.deepEqual(attention.scoreLinks(pair,['0-0','1-2','2-1']),{hits:3,extras:0,missed:0,points:3,max:3});
-  assert.equal(attention.scoreLinks(pair,['0-0','1-1','2-2']).points,0);
-  assert.equal(attention.scoreLinks(pair,['1-1','2-2']).points,0);
-  assert.deepEqual([16,15,14,12,11,8,7].map(attention.alignmentStars),[3,3,2,2,1,1,0]);
+test('guessing straight ahead earns no stars; the heaviest word every time earns three',()=>{
+  let best=0,ahead=0;
+  for(const item of attention.alignments)for(let row=item.from;row<item.to;row++){best+=Math.max(...item.weights[row]);ahead+=item.weights[row][row]??0;}
+  assert.equal(attention.steps,8);
+  for(const item of attention.alignments)for(let row=item.from;row<item.to;row++)assert.ok(item.notes[row],`${item.fr[row]} has a reason`);
+  assert.equal(attention.lookStars(best),3);assert.equal(attention.lookStars(ahead),0);
+  assert.equal(attention.share(best,attention.steps),attention.bestShare);
+});
+test('the pen window follows the text and only moves forward',()=>{
+  let previous=0;
+  for(let i=0;i<=100;i++){
+    const {index}=pen.penAt(i/100),look=pen.windowAt(i/100);
+    assert.ok(index>=previous);previous=index;
+    assert.ok(look[index]>=Math.max(...look)-1e-9);
+  }
+  assert.equal(previous,pen.penText.length-1);
 });

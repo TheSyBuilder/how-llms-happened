@@ -1,6 +1,6 @@
 ---
 import { legacyDestination } from "../../../lib/chapters";
-import { getBuiltReferenceWorkIds } from "../../../lib/site-data";
-export function getStaticPaths() { return getBuiltReferenceWorkIds().map(workId => ({ params: { workId } })); }
+import { legacyWorkPaths } from "../../../lib/legacy-routes";
+export function getStaticPaths() { return legacyWorkPaths(); }
 return Astro.redirect(legacyDestination(Astro.url.pathname), 301);
 ---

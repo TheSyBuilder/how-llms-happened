@@ -4,7 +4,7 @@ import {createRequire} from './helpers/component-require.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 const data=JSON.parse(readFileSync(new URL('../src/data/gpt2-challenge.json',import.meta.url),'utf8'));
-const stubs={'../../styles/gpt2-challenge.css':{},'../../i18n/core':{t:s=>s},'../../lib/progress':{markPlayed(){}},'../game/GoalBar':{default:()=>null},'../game/ResultCard':{default:()=>null},'../game/useGameActive':{},'../../data/gpt2-challenge.json':data};
+const stubs={'../../styles/gpt2-challenge.css':{},'../../i18n/core':{t:s=>s},'../../lib/chapter-meta':{chapterMeta:[{}]},'../../lib/progress':{markPlayed(){}},'../game/GoalBar':{default:()=>null},'../game/ResultCard':{default:()=>null},'../game/bidi':{keepNames:s=>s},'../game/useGameActive':{},'../../data/gpt2-challenge.json':data};
 const {outputText}=ts.transpileModule(readFileSync(new URL('../src/components/hero/Gpt2Challenge.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'preact',esModuleInterop:true}});
 const api={};new Function('require','exports',outputText)(id=>stubs[id]??createRequire(import.meta.url)(id),api);
 

@@ -1,22 +1,32 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import ts from 'typescript';
-import {createRequire} from './helpers/component-require.mjs';
-const real=createRequire(import.meta.url);
-function load(path){const {outputText}=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'preact'}});const exports={};new Function('require','exports',outputText)(id=>id==='./played'?load('../src/components/later/played.ts'):/\.css$|\/game\/|\/lib\/progress/.test(id)?{default:()=>null,markPlayed(){}}:real(id),exports);return exports;}
-const api=load('../src/components/later/Dpo.tsx');
-const good=(pair,round)=>{const k=api.contrasts[round];return k==='f'?1:0;};
-function play(choose){let p=api.reference;for(let r=0;r<api.ROUNDS;r++){const pair=api.pairFor(p,r),i=choose(pair,r);p=api.dpoStep(p,pair[i],pair[1-i]);}return p;}
-test('a DPO step moves the model toward the chosen answer, and less once it already agrees',()=>{
- const chosen={h:1,f:0},rejected={h:0,f:0};
- assert.equal(api.margin(api.reference,chosen,rejected),0);
- const one=api.dpoStep(api.reference,chosen,rejected),two=api.dpoStep(one,chosen,rejected);
- assert.ok(api.traitOdds(one).helpful>.5);assert.ok(two.h-one.h<one.h-api.reference.h);assert.equal(one.f,api.reference.f);
+import * as api from '../src/components/later/dpo-model.ts';
+const plain=api.dataset([1,1,1]),end=(d,beta)=>api.train(d,beta).at(-1),share=(d,beta)=>api.policy(end(d,beta))[d.chosen];
+test('the frozen copy is the model at zero, and its probabilities add up',()=>{
+ assert.ok(Math.abs(api.reference.reduce((a,b)=>a+b)-1)<1e-12);
+ api.policy(0).forEach((p,i)=>assert.ok(Math.abs(p-api.reference[i])<1e-12));
+ assert.equal(api.gap(0,1,3),0);
 });
-test('rewarding flair drifts into pirate-speak, careful picks earn three stars',()=>{
- const pirate=play(()=>0);assert.ok(api.traitOdds(pirate).pirate>.75);assert.equal(api.answerText(0,{h:1,f:1},pirate).start,'Shiver me timbers, ye landlubber! ');
- const careful=play((pair,r)=>good(pair,r));assert.ok(api.plainHelpful(careful)>=80,`${api.plainHelpful(careful)}`);
- assert.equal(api.dpoStars(api.plainHelpful(careful)),3);assert.ok(api.dpoStars(api.plainHelpful(pirate))<=1);
- assert.equal(api.plainHelpful(api.reference),30);
+test('the step uses the true slope of the paper’s loss',()=>{
+ for(const beta of api.BETAS)for(const t of [-2,-.3,0,1]){
+  const h=1e-5,numeric=(api.loss(t+h,plain,beta)-api.loss(t-h,plain,beta))/(2*h);
+  assert.ok(Math.abs(numeric-api.slope(t,plain,beta))<1e-5,`β ${beta}, t ${t}`);
+ }
+});
+test('the gap always widens and settles at log-odds of the labels divided by β',()=>{
+ for(const beta of api.BETAS){
+  const gaps=api.train(plain,beta).map(t=>api.gap(t,plain.chosen,plain.rejected));
+  gaps.slice(1).forEach((g,i)=>assert.ok(g>=gaps[i]-1e-9));
+  assert.ok(Math.abs(gaps.at(-1)-Math.log(9)/beta)<.02/beta);
+ }
+});
+test('a weak pull lets the chosen answer fall while the gap grows; a middling pull raises it most',()=>{
+ assert.ok(share(plain,.1)<.01);assert.equal(api.favourite(end(plain,.1)),0);
+ assert.ok(share(plain,.5)>.5&&share(plain,1)>.45);assert.equal(api.favourite(end(plain,1)),1);
+ assert.equal(api.favourite(end(plain,5)),2);
+ const pirate=api.dataset([3,3,3]);assert.ok(Math.abs(share(pirate,1)-share(plain,1))<1e-9);assert.equal(api.favourite(end(pirate,.1)),4);
+});
+test('every mix of labels leaves a setting worth three stars',()=>{
+ for(let m=0;m<8;m++){const d=api.dataset([0,1,2].map(i=>m>>i&1?1:3));assert.ok(api.BETAS.some(b=>share(d,b)>=.45));assert.ok(d.share>.5);}
+ assert.deepEqual([api.dpoStars(.5,true),api.dpoStars(.5,false),api.dpoStars(.38,true),api.dpoStars(.1,true)],[3,2,1,0]);
 });

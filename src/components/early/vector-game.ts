@@ -1,12 +1,5 @@
 // "Closest word": a daily guessing puzzle scored by cosine similarity between real GloVe word vectors.
-export type VectorData={words:string[];dim:number;vectors:Int8Array;norms:Float32Array;index:Map<string,number>};
-export function parseVectors(json:{words:string[];dim:number},buffer:ArrayBuffer):VectorData {
- const vectors=new Int8Array(buffer),{words,dim}=json;
- if(vectors.length!==words.length*dim)throw new Error('Vector file does not match the word list.');
- const norms=new Float32Array(words.length);
- for(let w=0;w<words.length;w++){let s=0;for(let k=0;k<dim;k++){const v=vectors[w*dim+k]!;s+=v*v;}norms[w]=Math.sqrt(s)||1;}
- return {words,dim,vectors,norms,index:new Map(words.map((w,i)=>[w,i]))};
-}
+import type {VectorData} from './parse-vectors';
 export function cosine(data:VectorData,a:number,b:number):number {
  let s=0;const {dim,vectors}=data;
  for(let k=0;k<dim;k++)s+=vectors[a*dim+k]!*vectors[b*dim+k]!;

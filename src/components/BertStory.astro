@@ -1,6 +1,7 @@
 ---
 import ChapterBrief from "./ChapterBrief.astro";
 import BertToy from "./BertToy";
+import PaperBars from "./PaperBars";
 import { sourceLink, paperLink } from "../lib/chapters";
 ---
 <section class="story-section" id="problem">
@@ -34,14 +35,15 @@ import { sourceLink, paperLink } from "../lib/chapters";
 <section class="story-section toy-section" id="play">
   <p class="eyebrow">03 / Play with it</p>
   <h2>Guess the [MASK].</h2><ChapterBrief slug="bert" />
-  <p>Five hidden words. Reveal clues from the left or the right of the gap, and guess whenever you are sure. Fewer clues, more points.</p>
-  <noscript><p>Enable JavaScript to play. In “The metal ___ flew over the clouds.”, “metal” leaves plane or boat and “flew over” leaves bird or plane. Together they leave plane.</p></noscript>
+  <p>Five hidden words. Each clue you reveal, left or right of the gap, moves the bars. Guess whenever you are sure enough. Fewer clues, more points.</p>
+  <noscript><p>Enable JavaScript to play. In “The metal ___ flew over the clouds.”, “metal” suits plane or boat and “flew over” suits bird or plane. Together they point to plane.</p></noscript>
   <BertToy client:load />
 </section>
 <section class="story-section" id="mattered">
   <p class="eyebrow">04 / Why it mattered</p>
   <h2>A reusable reader.</h2>
   <p>BERT showed that reading with both sides of context could prepare one architecture for many language tasks. The same pretrained starting point could be adapted to classify sentences, label words, or locate answers.</p>
+  <PaperBars title="Finding answers in a passage: SQuAD score (F1, 0 to 100)" rows={[{ label: "BERT, reading both sides", value: 87.9, strong: true }, { label: "Same model, reading left to right only", value: 77.8 }]} note="SQuAD asks a model to mark the answer to a question inside a passage. Its F1 score reaches 100 when the marked words are exactly right. From Table 5 of the paper, for the smaller BERT. Both models skipped BERT’s second exercise, guessing whether one sentence follows another." />
   <p>Next, we return to models that write forward. GPT-2 explored how much a larger next-word predictor could do through the text placed before its answer.</p>
 </section>
 <details class="chapter-disclosure" id="deeper">
@@ -55,20 +57,21 @@ import { sourceLink, paperLink } from "../lib/chapters";
     <p>Pretraining uses BooksCorpus and English Wikipedia. Its second loss classifies span pairs: half contain an actual continuation, half a randomly sampled span. This is next-sentence prediction, not generation of the next sentence. Fine-tuning updates all pretrained parameters and a task-specific output; different tasks use separate copies.</p>
     <h3>What the results showed</h3>
     <p>Table 1 reports BERT Large at 86.7% accuracy on the matched MultiNLI test set, versus 82.1% for the listed OpenAI GPT baseline. MultiNLI asks whether a second sentence is supported, contradicted, or left undecided by the first. These are reported system results with different training setups, rather than an isolated test of attention direction.</p>
+    <p>Table 5 is closer to a fair test of direction. The authors trained a left-to-right version of the smaller BERT and kept the rest the same. On SQuAD it scored 77.8 F1 against 87.9 for the version that reads both sides. SQuAD asks a model to mark the answer inside a passage, so words after a position matter a lot. Adding a two-way recurrent layer on top of the left-to-right version brought it to 84.9, still behind. On film reviews the gap was half a point.</p>
     <p>BERT’s original objective trains a reader, not a left-to-right text generator. It still needs labelled examples for the paper’s task adaptation. Hidden text can be ambiguous; success on these benchmarks does not establish reliable reasoning or factual answers.</p>
     <h3>Two follow-ups</h3>
     <p>RoBERTa changes the training recipe: more data and training, larger batches, fresh masks, longer text sequences, and removal of next-sentence prediction. Its improvements show the importance of the recipe as a whole. XLNet instead varies which positions are predicted before others. The written sentence stays in order; the prediction order changes. A separate query representation identifies the target position without revealing its token.</p>
     <h3>How the toy works</h3>
-    <p>Each round’s clues come from a hand-written table: a clue lists the words it leaves possible, and a word survives only if every revealed clue allows it. After each round, the left-only reader applies just the clues before the gap; the both-ways reader applies all of them. No parameters are trained. It illustrates combining context, omitting BERT’s learned representations, attention, tokenisation, and training.</p>
+    <p>Each clue carries four hand-set numbers saying how well it suits each word. Every revealed clue multiplies in, and the results are scaled to add up to 100%. The two readers do the same sum: one stops at the gap, one uses the whole sentence. The odds are ours. Real BERT learns its own from billions of words and compares about 30,000 word pieces at every gap.</p>
   </div>
 </details>
 <details class="chapter-disclosure" id="sources">
   <summary>Sources <span>Original papers, with a reading guide</span></summary>
   <div class="disclosure-body"><ol class="source-list">
-    <li><a href={sourceLink("devlin-2019-naacl-full-text")}>Devlin et al. · BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a><p>Introduction and Section 3: GPT, context direction, encoder architecture, model sizes, and reuse. Sections 3.1–3.2 and Appendix A.1: masked-token loss, WordPiece, replacement choices, paired inputs, next-sentence prediction, corpora, and full-model fine-tuning. Section 4.1 and Table 1: MultiNLI task and test accuracies. Figure 3 and Appendix A.4: reading directions.</p></li>
+    <li><a href={sourceLink("devlin-2019-naacl-full-text")}>Devlin et al. · BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a><p>Introduction and Section 3: GPT, context direction, encoder architecture, model sizes, and reuse. Sections 3.1–3.2 and Appendix A.1: masked-token loss, WordPiece, replacement choices, paired inputs, next-sentence prediction, corpora, and full-model fine-tuning. Section 4.1 and Table 1: MultiNLI task and test accuracies. Section 5.1 and Table 5: the left-to-right comparison. Figure 3 and Appendix A.4: reading directions.</p></li>
     <li><a href={sourceLink("devlin-2018-arxiv-record")}>BERT · original preprint record (2018)</a><p>First posted October 11, 2018; the conference paper appeared in 2019.</p></li>
     <li><a href={sourceLink("liu-2019-arxiv-v1-full-text")}>Liu et al. · RoBERTa (2019)</a><p>Sections 3–5: training recipe, fresh masking, input packing without next-sentence prediction, batches, data, and duration. The gains combine changes.</p></li>
     <li><a href={sourceLink("yang-2019-neurips-full-text")}>Yang et al. · XLNet (2019)</a><p>Sections 2.1–2.3: permutation of prediction order, unchanged written order, bidirectional context, and two-stream attention without mask-token corruption.</p></li>
     <li><a href={sourceLink("radford-2019-openai-report-full-text")}>Radford et al. · Language Models are Unsupervised Multitask Learners (2019)</a><p>Sections 1–3: next-token training, scale, and conditioning on text for tasks, the bridge to GPT-2.</p></li>
-  </ol><p>The opening sentence, diagram, and game sentences are invented illustrations. The game’s points describe only its clue table.</p></div>
+  </ol><p>The opening sentence, diagram, and game sentences are invented illustrations. The game’s percentages come from odds we set by hand.</p></div>
 </details>

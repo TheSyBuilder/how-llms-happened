@@ -1,104 +1,35 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createRequire } from "./helpers/component-require.mjs";
-import test from "node:test";
-import ts from "typescript";
-
-const source = readFileSync(new URL("../src/components/ScalingToy.tsx", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "preact" },
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+import {createRequire} from './helpers/component-require.mjs';
+const real=createRequire(import.meta.url);
+// Compiles the module and its own siblings; stylesheets, the game kit and progress are browser-only.
+function load(path){const url=new URL(path,import.meta.url),{outputText}=ts.transpileModule(readFileSync(url,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'preact'}});const exports={};
+ new Function('require','exports',outputText)(id=>/\.css$|\/game\/|\/lib\/progress|i18n\/core/.test(id)?{default:()=>null,markPlayed(){}}:id.startsWith('.')&&!id.endsWith('/i18n/preact')?load(new URL(id+(/FourTimes|ExperimentVisual/.test(id)?'.tsx':'.ts'),url)):real(id),exports);return exports;}
+const api=load('../src/components/later/scaling-game.ts');
+test('the bets use Kaplan’s published fits, inside the range the paper measured',()=>{
+ const [size,text]=api.bets;
+ assert.ok(Math.abs(api.lossOf(size.law,1e9)-2.376)<.002);assert.ok(Math.abs(api.lossOf(text.law,2e10)-2.118)<.002);
+ assert.ok(size.known[0]>=768&&size.target<=1.5e9);assert.ok(text.known[0]>=22e6&&text.target<=23e9);
+ assert.equal(api.missBy(size,api.lossOf(size.law,size.target)),0);
 });
-const compiled = {};
-const base = createRequire(import.meta.url);
-// The game kit and stylesheets are browser-only; the curve and scoring do not need them.
-new Function("require", "exports", outputText)((id) => /\.css$|\/game\/|\/lib\/progress$/.test(id) ? {} : base(id), compiled);
-const { scalingPoint, scalingCurve, trainingBudgets, bestStep, guessPoints, offBy, scalingStars, START_STEP } = compiled;
-
-test("buying a larger toy model reduces available text under the same budget", () => {
-  for (const budget of trainingBudgets) {
-    const points = scalingCurve(budget);
-    assert.equal(points[0].model, 1);
-    assert.equal(points.at(-1).model, 64);
-    for (let i = 0; i < points.length; i++) {
-      const point = points[i];
-      assert.ok(Number.isFinite(point.loss) && point.text > 0);
-      assert.ok(Math.abs(point.model * point.text - budget) < 1e-9);
-      if (i > 0) {
-        assert.ok(point.model > points[i - 1].model);
-        assert.ok(point.text < points[i - 1].text);
-      }
-    }
-  }
+test('the ruler only points at the answer when both axes multiply',()=>{
+ const bet=api.bets[1],first=bet.known[0],last=bet.known.at(-1);
+ const extend=(logX,logY)=>{const x=n=>api.place(n,first,bet.target,logX),y=l=>logY?Math.log(l):l,a=y(api.lossOf(bet.law,first)),b=y(api.lossOf(bet.law,last)),z=a+(b-a)*(1-x(first))/(x(last)-x(first));return logY?Math.exp(z):z;};
+ assert.ok(api.missBy(bet,extend(true,true))<1e-9);
+ for(const [x,y] of [[false,false],[true,false],[false,true]])assert.ok(api.missBy(bet,extend(x,y))>3,`${x} ${y}`);
 });
-
-test("neither model-size extreme gives the lowest toy score", () => {
-  const minima = trainingBudgets.map((budget) => {
-    const points = scalingCurve(budget);
-    const best = points.reduce((a, b) => a.loss < b.loss ? a : b);
-    assert.ok(best.loss < points[0].loss);
-    assert.ok(best.loss < points.at(-1).loss);
-    return best;
-  });
-  for (let i = 1; i < minima.length; i++) {
-    assert.ok(minima[i].model > minima[i - 1].model);
-    assert.ok(minima[i].loss < minima[i - 1].loss);
-  }
+test('the same nine models jump or climb depending only on the score',()=>{
+ const smooth=api.curve('token',20),jump=api.curve('whole',20);
+ assert.ok(!api.looksSudden(smooth));assert.ok(api.looksSudden(jump));
+ smooth.forEach((p,i)=>assert.equal(jump[i],p**20));
+ const working=Array.from({length:40},(_,i)=>i+1).filter(l=>api.looksSudden(api.curve('whole',l)));
+ assert.deepEqual([working[0],working.at(-1)],[17,23]);
+ assert.equal(api.rightOption,12);assert.ok(api.QUESTION.options.includes(12));
+ assert.ok(!api.looksSudden(api.curve('token',5)));
 });
-
-test("a bigger budget buys more text and a lower score at the same model size", () => {
-  for (const step of [0, 30, 60]) {
-    const small = scalingPoint(64, step);
-    const large = scalingPoint(1024, step);
-    assert.equal(small.model, large.model);
-    assert.ok(large.text > small.text);
-    assert.ok(large.loss < small.loss);
-  }
-});
-
-test("the two toy penalties pull in opposite directions within a fixed budget", () => {
-  for (const budget of trainingBudgets) {
-    const points = scalingCurve(budget);
-    for (let i = 0; i < points.length; i++) {
-      const point = points[i];
-      assert.ok(point.modelPenalty > 0 && point.modelPenalty <= 1);
-      assert.ok(point.textPenalty > 0 && point.textPenalty <= 1);
-      assert.equal(point.loss, 1 + point.modelPenalty + point.textPenalty);
-      if (i > 0) {
-        assert.ok(point.modelPenalty < points[i - 1].modelPenalty);
-        assert.ok(point.textPenalty > points[i - 1].textPenalty);
-      }
-    }
-  }
-});
-
-test("more budget relieves the text shortage while leaving model shortage unchanged", () => {
-  for (const step of [0, 30, 60]) {
-    const small = scalingPoint(64, step);
-    const large = scalingPoint(1024, step);
-    assert.equal(small.modelPenalty, large.modelPenalty);
-    assert.ok(large.textPenalty < small.textPenalty);
-  }
-});
-
-test("the hidden sweet spot moves to bigger models as the budget grows", () => {
-  const best = trainingBudgets.map(bestStep);
-  assert.deepEqual(best, [30, 44, 58]);
-  for (const [i, budget] of trainingBudgets.entries()) {
-    const curve = scalingCurve(budget);
-    assert.ok(curve.every((p) => p.loss >= curve[best[i]].loss));
-    assert.ok(Math.abs(best[i] - START_STEP) >= 20, "the slider never starts near the answer");
-  }
-  // Each 4x budget multiplies the best size by 2^(14/10), about 2.6x.
-  assert.ok(Math.abs(offBy(best[1], best[0]) - 2.64) < 0.01);
-});
-
-test("guesses score by distance in doublings, and three stars need near misses on every budget", () => {
-  assert.equal(guessPoints(30, 30), 100);
-  assert.equal(guessPoints(40, 30), 50);
-  assert.equal(guessPoints(20, 30), 50);
-  assert.equal(guessPoints(50, 30), 0);
-  assert.equal(guessPoints(0, 58), 0);
-  assert.equal(offBy(40, 30), 2);
-  assert.equal(offBy(30, 30), 1);
-  assert.deepEqual([300, 220, 219, 160, 80, 79].map(scalingStars), [3, 3, 2, 2, 1, 0]);
+test('the score counts three calls, one from the prediction and two from the questions',()=>{
+ assert.deepEqual([[3,2],[3.1,2],[3,0],[9,0]].map(a=>api.rightCalls(...a)),[3,2,1,0]);
+ assert.deepEqual([[3,2],[3,1],[8,2],[8,0],[9,1],[9,0]].map(a=>api.scalingStars(...a)),[3,2,2,1,1,0]);
 });

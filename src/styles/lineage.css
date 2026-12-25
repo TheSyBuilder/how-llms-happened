@@ -260,11 +260,9 @@ figcaption {
   color: var(--muted);
   margin-top: 12px;
 }
-.attention-toy,
 .pretraining-toy,
 .bert-toy,
 .gpt2-toy,
-.scaling-toy,
 .gpt3-toy {
   margin-top: 30px;
   padding: 28px;
@@ -273,26 +271,13 @@ figcaption {
   border-radius: 8px;
   box-shadow: 5px 5px 0 var(--accent);
 }
-.attention-toy > p,
 .pretraining-toy > p,
 .bert-toy > p,
 .gpt2-toy > p,
-.scaling-toy > p,
 .gpt3-toy > p {
   font-size: 15px;
   margin-top: 16px;
   color: var(--muted);
-}
-.token-picker {
-  border: 0;
-  padding: 0;
-  margin: 24px 0;
-}
-.token-picker legend,
-.toy-controls > label:first-child {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 12px;
 }
 .tokens {
   display: grid;
@@ -318,14 +303,6 @@ figcaption {
   font-weight: 400;
   color: var(--muted);
 }
-.toy-controls > label:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.toy-controls output {
-  color: var(--deep);
-}
 input[type="range"] {
   width: 100%;
   min-height: 36px;
@@ -337,71 +314,6 @@ input[type="checkbox"] {
   height: 20px;
   accent-color: var(--deep);
   flex-shrink: 0;
-}
-.range-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
-}
-.attention-arcs {
-  width: 100%;
-  height: 95px;
-  color: var(--deep);
-  margin-top: 14px;
-}
-.attention-arcs path {
-  transition:
-    stroke-width 0.18s,
-    opacity 0.18s;
-}
-.weight-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-}
-.weight-cell {
-  font-size: 14px;
-  text-align: center;
-}
-.weight-cell > span {
-  font-weight: 600;
-}
-.weight-track {
-  height: 90px;
-  background: var(--paper);
-  position: relative;
-  margin-block: 8px;
-  border-bottom: 1px solid var(--line);
-}
-.weight-track > span {
-  display: block;
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  background: var(--accent);
-  border-top: 2px solid var(--deep);
-  transition: height 0.18s;
-  color: var(--on-accent);
-}
-.weight-cell output {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.is-masked {
-  color: var(--muted);
-}
-.is-masked .weight-track > span {
-  visibility: hidden;
-}
-.is-masked .weight-track {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--paper),
-    var(--paper) 5px,
-    var(--line) 6px,
-    var(--paper) 7px
-  );
 }
 .chapter-companions {
   margin-top: 28px;
@@ -449,22 +361,6 @@ input[type="checkbox"] {
   max-width: 440px;
   margin-inline: auto;
 }
-.scaling-chart {
-  max-width: 520px;
-  margin: 22px auto 18px;
-}
-.scaling-chart svg {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-.scaling-grid {
-  stroke: var(--line);
-  fill: none;
-}
-.scaling-dot {
-  transition: cx 0.15s, cy 0.15s;
-}
 .next-chapter span {
   font-size: 13px;
 }
@@ -502,6 +398,9 @@ input[type="checkbox"] {
 .disclosure-body p {
   overflow-wrap: anywhere;
 }
+.disclosure-body pre {
+  overflow-x: auto;
+}
 .disclosure-body code {
   font-size: 14px;
   line-height: 1.8;
@@ -531,7 +430,6 @@ input[type="checkbox"] {
   margin-block: 28px 40px;
 }
 .gpt3-diagram svg { max-width: 440px; margin-inline: auto; }
-.gpt3-toy .toy-controls > label { flex-wrap: wrap; }
 
 .retrieval-diagram svg { max-width: 440px; margin-inline: auto; }
 .retrieval-answer { position: sticky; top: 8px; z-index: 1; background: var(--surface); border-block: 1px solid var(--line); padding-block: 16px; box-shadow: 0 8px 0 var(--surface); }
@@ -580,11 +478,9 @@ input[type="checkbox"] {
   .idea-diagram {
     padding: 16px 10px;
   }
-  .attention-toy,
   .pretraining-toy,
   .bert-toy,
   .gpt2-toy,
-  .scaling-toy,
   .gpt3-toy {
     padding: 18px 12px;
   }
@@ -599,15 +495,6 @@ input[type="checkbox"] {
   }
   .tokens button {
     font-size: 15px;
-  }
-  .attention-arcs {
-    height: 70px;
-  }
-  .weight-grid {
-    gap: 6px;
-  }
-  .weight-cell output {
-    font-size: 10px;
   }
   .chapter-disclosure summary > span {
     display: block;

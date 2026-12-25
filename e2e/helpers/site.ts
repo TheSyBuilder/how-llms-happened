@@ -75,3 +75,11 @@ export async function noHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "page scrolls sideways").toBeLessThanOrEqual(0);
 }
+
+/** Text in these blocks that Arabic could reorder: a Latin name or a number outside a left-to-right run. */
+export const mixedText = (page: Page, selector: string) => page.evaluate((blocks) => [...document.querySelectorAll(blocks)].flatMap((block) => {
+  const found: string[] = [], walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode())
+    if (/[A-Za-z0-9]/.test(node.textContent!) && !node.parentElement!.closest('[dir="ltr"], time, svg, script, style')) found.push(node.textContent!.trim());
+  return found;
+}), selector);

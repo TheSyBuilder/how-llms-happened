@@ -7,6 +7,8 @@
 .g2c-clock { display:flex; align-items:center; gap:10px; }
 .g2c-toggle { padding-inline:14px; font-size:14px; }
 
+.g2c-hint { color:var(--muted); font-size:14px; line-height:1.35; }
+
 .g2c-ring { position:relative; display:inline-grid; place-items:center; inline-size:48px; block-size:48px; }
 .g2c-ring svg { position:absolute; inset:0; inline-size:100%; block-size:100%; transform:rotate(-90deg); }
 .g2c-ring circle { fill:none; stroke-width:5; }

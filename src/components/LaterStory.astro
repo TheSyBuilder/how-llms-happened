@@ -10,14 +10,18 @@ import ToolsAndAgents from './later/ToolsAndAgents';
 import Dpo from './later/Dpo';
 import ChainOfThought from './later/ChainOfThought';
 import Reasoning from './later/Reasoning';
+import Features from './later/Features';
+import ClipGame from './clip/ClipGame';
+import InductionHeads from './later/InductionHeads';
+import { InductionEvidence, InductionSteps } from './later/InductionFigures';
 const { chapter } = Astro.props as { chapter: Chapter };
 const story = laterStories[chapter.slug]!;
-const endings:Record<string,string>={chinchilla:'Capacity needs an education.', 'open-models':'More people can experiment.', 'mixture-of-experts':'Capacity without using every part.', 'tools-and-agents':'Let an answer reach the world.', dpo:'Fewer moving parts in training.', 'chain-of-thought':'Make room for the middle.', reasoning:'A second budget for intelligence.'};
+const endings:Record<string,string>={chinchilla:'Capacity needs an education.', 'open-models':'More people can experiment.', 'mixture-of-experts':'Capacity without using every part.', clip:'A label list you can type.', 'tools-and-agents':'Let an answer reach the world.', dpo:'Fewer moving parts in training.', 'chain-of-thought':'Make room for the middle.', 'induction-heads':'A behaviour with an address.', features:'A handle inside the model.', reasoning:'A second budget for intelligence.'};
 const slug = chapter.slug;
 ---
 <section class="story-section" id="problem"><p class="eyebrow">01 / The problem before</p><h2>{story.headline}</h2><p>{story.problem}</p></section>
-<section class="story-section" id="idea"><p class="eyebrow">02 / The big idea</p><h2>{story.diagram[1]}</h2>{story.idea.map(p => <p>{p}</p>)}<IdeaDiagram kind={chapter.slug} /></section>
-<section class="story-section toy-section" id="play"><p class="eyebrow">03 / Play with it</p><h2>{story.play}</h2><ChapterBrief slug={chapter.slug} /><noscript>Enable JavaScript to use this toy.</noscript>{slug === 'chinchilla' ? <Chinchilla client:load /> : slug === 'open-models' ? <OpenModels client:load /> : slug === 'mixture-of-experts' ? <MixtureOfExperts client:load /> : slug === 'tools-and-agents' ? <ToolsAndAgents client:load /> : slug === 'dpo' ? <Dpo client:load /> : slug === 'chain-of-thought' ? <ChainOfThought client:load /> : slug === 'reasoning' ? <Reasoning client:load /> : null}</section>
-<section class="story-section" id="mattered"><p class="eyebrow">04 / Why it mattered</p><h2>{endings[chapter.slug]}</h2><p>{story.mattered}</p></section>
-<details class="chapter-disclosure" id="deeper"><summary>Go deeper <span>{story.deeperTitle}</span></summary><div class="disclosure-body"><h3>{story.deeperTitle}</h3><p>{story.deeper}</p></div></details>
+<section class="story-section" id="idea"><p class="eyebrow">02 / The big idea</p><h2>{story.diagram[1]}</h2>{story.idea.map(p => <p>{p}</p>)}{slug === 'induction-heads' ? <InductionSteps /> : <IdeaDiagram kind={chapter.slug} />}</section>
+<section class="story-section toy-section" id="play"><p class="eyebrow">03 / Play with it</p><h2>{story.play}</h2><ChapterBrief slug={chapter.slug} /><noscript>Enable JavaScript to use this toy.</noscript>{slug === 'chinchilla' ? <Chinchilla client:load /> : slug === 'open-models' ? <OpenModels client:load /> : slug === 'mixture-of-experts' ? <MixtureOfExperts client:load /> : slug === 'clip' ? <ClipGame client:load /> : slug === 'tools-and-agents' ? <ToolsAndAgents client:load /> : slug === 'dpo' ? <Dpo client:load /> : slug === 'chain-of-thought' ? <ChainOfThought client:load /> : slug === 'induction-heads' ? <InductionHeads client:load /> : slug === 'features' ? <Features client:load /> : slug === 'reasoning' ? <Reasoning client:load /> : null}</section>
+<section class="story-section" id="mattered"><p class="eyebrow">04 / Why it mattered</p><h2>{endings[chapter.slug]}</h2><p>{story.mattered}</p>{slug === 'induction-heads' && <InductionEvidence />}</section>
+<details class="chapter-disclosure" id="deeper"><summary>Go deeper <span>{story.deeperTitle}</span></summary><div class="disclosure-body"><h3>{story.deeperTitle}</h3>{[story.deeper].flat().map(p => <p>{p}</p>)}</div></details>
 <details class="chapter-disclosure" id="sources"><summary>Sources <span>Papers and further reading</span></summary><div class="disclosure-body"><p>{story.sourceNote}</p><ol class="source-list">{[chapter.anchor,...chapter.related].map(id=>{const p=chapterPaper(id)!;return <li><a href={p.url}>{p.title} ↗</a></li>})}</ol>{chapter.related.length>0 && <p>Also in this chapter: the related works listed above.</p>}</div></details>

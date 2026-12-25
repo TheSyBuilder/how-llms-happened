@@ -35,7 +35,7 @@ import { sourceLink } from "../lib/chapters";
 <section class="story-section toy-section" id="play">
   <p class="eyebrow">03 / Play with it</p>
   <h2>Poison<br />the library.</h2><ChapterBrief slug="retrieval" />
-  <p>The reader trusts whatever the search hands it. Plant a page that makes it give the wrong opening time with full confidence, in as few edits as you can. Then switch sides and win the true answer back.</p>
+  <p>This game uses a plain keyword search in place of RAG’s trained one. Its reader trusts whatever the search hands it. Plant a page that makes it give the wrong opening time with full confidence, in as few edits as you can. Then switch sides and win the true answer back.</p>
   <noscript><p>Enable JavaScript to edit the library. The toy searches five pages for the question’s words and reads an opening time from the top two.</p></noscript>
   <RetrievalToy client:load />
 </section>
@@ -50,7 +50,7 @@ import { sourceLink } from "../lib/chapters";
   <summary>Go deeper <span>Two memories, two ways to mix passages</span></summary>
   <div class="disclosure-body">
     <h3>Retrieval is a learned match</h3>
-    <p>DPR uses separate BERT encoders to turn a question x and passage z into vectors q(x) and d(z). Their dot product—multiplying corresponding entries and adding them—scores the match: <code>pη(z | x) ∝ exp(d(z) · q(x))</code>. η denotes retriever parameters. Passage vectors are computed ahead of time and stored in a searchable index. This can find matches beyond shared words; the toy only counts shared words.</p>
+    <p>DPR uses separate BERT encoders to turn a question x and passage z into vectors q(x) and d(z). Their dot product—multiplying corresponding entries and adding them—scores the match: <code>pη(z | x) ∝ exp(d(z) · q(x))</code>. η denotes retriever parameters. Passage vectors are computed ahead of time and stored in a searchable index. This can find matches beyond shared words. On Natural Questions, DPR put a passage with the answer in its top 20 for 78.4% of questions, against 59.1% for BM25, a strong keyword search. The game only counts shared words.</p>
     <h3>One passage per answer, or per token?</h3>
     <p>A token is a piece of text. Let y be an answer, y&lt;t its earlier tokens, K the retrieved passages, and θ the generator parameters. <strong>RAG-Sequence</strong> keeps one passage for the entire answer within each possibility, then sums the possibilities:</p>
     <p><code>P(y | x) ≈ Σz∈K pη(z | x) ∏t pθ(yt | x, z, y&lt;t)</code></p>
@@ -65,8 +65,8 @@ import { sourceLink } from "../lib/chapters";
     <h3>What retrieval cannot promise</h3>
     <p>Search can miss useful evidence. A retrieved passage can be outdated or misleading. The generator can still produce unsupported text, and attaching a passage does not prove an answer follows from it. The paper’s task results and limited update experiment do not establish universal factuality or deletion of knowledge from model parameters.</p>
     <h3>Inside the toy</h3>
-    <p>The question’s distinct English words (when, does, moss, museum, open) are matched against each page, ignoring case, punctuation and repeats. A page earns one point per shared word; ties go to the earlier letter. The top two pages go to a fixed sentence reader, which recognises “Place opens at time.” in forms such as 9:00, 10.30 or 9am and ignores other sentences.</p>
-    <p>One distinct time produces an answer, no times produce a missing-evidence message, and different times produce a conflict. So a planted page fools the reader only if it out-matches the official notice and pushes it out of the top two. Copying the question’s words into a fake page resembles a tactic studied in poisoning attacks on real retrieval systems. This deliberately cautious reader is an illustration, not RAG’s generator, and RAG searches with learned vectors rather than shared words.</p>
+    <p>The question’s distinct English words (when, does, moss, museum, open) are matched against each page, ignoring case, punctuation and repeats. A page earns one point per shared word; ties go to the earlier letter. The top two pages go to a fixed sentence reader, which looks for a sentence that says when the named place opens. It knows times written like 9:00, 10.30, 9am, nine, half past nine or noon, and it takes a bare hour as it stands. When a page it read gives no such time, it says why.</p>
+    <p>One distinct time produces an answer, no times produce a missing-evidence message, and different times produce a conflict. So a planted page fools the reader only if it out-matches the official notice and pushes it out of the top two. Copying the question’s words into a fake page resembles a tactic from <a href="https://arxiv.org/abs/2402.07867">PoisonedRAG</a> (Zou and colleagues, 2024). Five planted texts per question, among millions, were enough to steer real systems to the chosen wrong answer about 90% of the time. This deliberately cautious reader is an illustration, not RAG’s generator, and RAG searches with learned vectors rather than shared words.</p>
   </div>
 </details>
 <details class="chapter-disclosure" id="sources">

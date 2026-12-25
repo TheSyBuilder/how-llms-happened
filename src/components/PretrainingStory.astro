@@ -1,6 +1,7 @@
 ---
 import ChapterBrief from "./ChapterBrief.astro";
 import PretrainingToy from "./PretrainingToy";
+import PaperBars from "./PaperBars";
 import { sourceLink, paperLink } from "../lib/chapters";
 ---
 <section class="story-section" id="problem">
@@ -33,14 +34,15 @@ import { sourceLink, paperLink } from "../lib/chapters";
 <section class="story-section toy-section" id="play">
   <p class="eyebrow">03 / Play with it</p>
   <h2>How few labels<br />does it need?</h2><ChapterBrief slug="pretraining" />
-  <p>Both learners get the same labels, one at a time. Only one read the sentences first. Spot the misleading sentence, then choose labels so the reader gets every review right.</p>
-  <noscript><p>Enable JavaScript to try the toy. Reading groups adjectives by the words that follow them. A few review labels can then teach a rating for a whole group.</p></noscript>
+  <p>Two copies of one tiny learner start with every word bunched in the middle of a map. Let one of them read, watch its words sort into piles, then hand both the same labels. One word ends up in the wrong pile. Can you find it?</p>
+  <noscript><p>Enable JavaScript to try the toy. Reading puts words that share sentence endings close together. A few labels can then name a whole pile.</p></noscript>
   <PretrainingToy client:load />
 </section>
 <section class="story-section" id="mattered">
   <p class="eyebrow">04 / Why it mattered</p>
   <h2>Reading became reusable.</h2>
   <p>Predicting language could prepare a model for other tasks. Pretraining learns from text; fine-tuning teaches a particular job.</p>
+  <PaperBars title="GPT-1, average score over its tests (0 to 100)" rows={[{ label: "Read books first", value: 74.7, strong: true }, { label: "Same network, no reading first", value: 59.9 }]} note="Table 5 of the 2018 paper. On film reviews alone the gap was smaller: 91.3% against 84.0%. Starting from nothing was not hopeless where labels were plentiful." />
   <p>Next, BERT changed the reading exercise: a Transformer could use context on both sides of a missing word.</p>
 </section>
 <details class="chapter-disclosure" id="deeper">
@@ -56,9 +58,9 @@ import { sourceLink, paperLink } from "../lib/chapters";
     <p>A three-layer LSTM—a recurrent network whose gates control what memory to keep and change—first learns general language, then adapts to unlabelled target text, then learns classification. Lower layers use smaller learning rates (update sizes); layers are gradually unfrozen (allowed to change). The learning rate rises briefly, then falls.</p>
     <p>Table 2 reports 4.6% test error on IMDb film-review ratings. That result averages separate forward and backward classifiers—models that assign categories. The experiments cover six English classification datasets. Transfer can fail when the reading and the task differ, and careless updates can erase useful earlier learning.</p>
     <h3>What the toy actually trains</h3>
-    <p>Each adjective has one learned number e. A prediction is <code>sigmoid(w × e + b)</code>; sigmoid maps its input to a value between zero and one. Reading updates e, w, and b to predict “smile” versus “sigh.” Fine-tuning replaces the output with a fresh rating output, then updates it and the adjective numbers using the selected labels. Both stages use 100 passes over their tiny data.</p>
-    <p>The comparison uses identical initial adjective numbers and identical label training. Unlabelled adjectives keep their reading patterns. This omits attention, word order, contextual representations, and realistic data; it illustrates transfer, not any paper’s implementation.</p>
-    <p>Each game flips one reading sentence. Its adjective inherits the wrong group from reading until you hand over its review label, which lets fine-tuning update that adjective directly. Every new label repeats fine-tuning from the same reading result. A learner counts a review as right once it is at least 80% sure of the correct rating.</p>
+    <p>Each adjective owns two learned numbers, so it can be drawn as a dot. Reading takes 24 sentences, three per word, and trains the dots to predict which of eight endings comes next: “told a friend”, “left early” and so on. No ending gives a rating. Words that share endings are pushed the same way, so two piles appear. One word, different each time you replay, is read only with the other pile’s endings.</p>
+    <p>Fine-tuning then adds a fresh rating output, <code>sigmoid(w · e)</code>, and trains it on the labels you hand out. It moves the labelled dots as well. Sigmoid maps any number to a value between zero and one. The learner from scratch gets the same labels, the same starting dots and the same training, without the reading. Its unlabelled words never leave the middle, so it needs all eight labels.</p>
+    <p>The game exaggerates the gap. A word here is nothing but its dot, so an unread word tells the learner nothing. A real network started from scratch can learn from thousands of labelled sentences, which is why GPT-1’s network still reached 84.0% on film reviews without pretraining. The game also leaves out attention, word order and context.</p>
   </div>
 </details>
 <details class="chapter-disclosure" id="sources">

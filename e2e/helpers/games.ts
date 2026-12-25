@@ -62,14 +62,16 @@ export const games: Record<string, Game> = {
       await order(["tea", "juice", "tea"]);
       await order(["water", "coffee", "tea"]);
       await order(["milk", "milk", "juice"]);
-      await act(page.locator(".zero-rescue .game-choices button").nth(1));
+      for (const cup of [0, 4, 5]) await act(page.locator(".zero-past button").nth(cup));
+      await setRange(page, "#zero-reserve", 10);
+      await act(primary(page, ".zero-rescue"));
     },
   },
   eliza: {
     input: "keyboard",
     async play({ page }) {
       const input = page.locator("#eliza-input");
-      for (const message of ["I feel angry at you.", "Pizza and chips.", "Hello", "Hello"]) {
+      for (const message of ["I like pizza.", "Pizza and chips.", "Hello", "Hello"]) {
         if (await page.locator(".result-card").count()) break;
         await input.focus();
         await page.keyboard.type(message);
@@ -80,21 +82,64 @@ export const games: Record<string, Game> = {
   speech: {
     input: "keyboard",
     async play({ page, act }) {
-      for (let round = 0; round < 5; round++) {
-        await act(page.locator(".speech-game .game-choices button").first());
-        await act(page.locator(".speech-reveal .game-btn"));
+      for (const phrase of ["recognize speech", "ice cream", "a nice man", "this guy", "four candles", "sale"]) {
+        await act(button(page, phrase));
+        await act(page.locator(".speech-next"));
       }
+    },
+  },
+  backpropagation: {
+    input: "keyboard",
+    reducedMotion: true,
+    async play({ page, act }) {
+      // By hand: push the answer's bias down until it says no to everything, then change three more weights and stop.
+      for (const [name, key, times] of [["answer’s bias", "PageDown", 2], ["light 1 → top unit", "End", 1], ["light 6 → top unit", "Home", 1], ["top unit → answer", "PageDown", 2]] as const) {
+        const weight = page.locator(".bp-net").getByRole("slider", { name, exact: true });
+        await weight.focus();
+        for (let i = 0; i < times; i++) await weight.press(key);
+      }
+      await act(button(page, "I give up"));
+      for (const [connection, way] of [["top unit → answer", "Down"], ["light 4 → top unit", "Down"], ["light 1 → top unit", "Up"]] as const) {
+        await act(button(page, connection));
+        await act(button(page, way));
+        await act(button(page, "Send the error back"));
+        await act(button(page, /^(Next mistake|Now let it learn)$/));
+      }
+      await act(button(page, "Fast"));
+      await act(button(page, "Go"));
+      // Some random starts really do get stuck; do what a player would and draw new weights.
+      const finished = page.locator(".bp-found"), stuck = button(page, "Keep waiting");
+      for (let start = 0; start < 12; start++) {
+        await expect(finished.or(stuck)).toBeVisible({ timeout: 15_000 });
+        if (await finished.isVisible()) break;
+        await act(button(page, "New random start"));
+        await expect(stuck).toBeHidden();
+      }
+      await act(button(page, "See my result"));
     },
   },
   elman: {
     input: "keyboard",
     reducedMotion: true,
     async play({ page, act }) {
-      for (let round = 0; round < 3; round++) {
-        await act(button(page, "One more"));
-        await act(button(page, /^Lock in/));
-        await act(page.locator(".elman-game > .game-btn"));
+      for (const last of ["fished", "farms", "down"]) {
+        for (let word = 0; word < 3; word++) await act(primary(page, ".elman-side"));
+        await act(page.locator(".elman-words button", { hasText: last }));
+        await act(primary(page, ".elman-side"));
       }
+      await act(button(page, "No, it stays"));
+      await act(button(page, "Go to part 2"));
+      await act(button(page, "Train the reader"));
+      await expect(page.locator(".elman-line")).toContainText("Trained.", { timeout: 15_000 });
+      // Cut wherever the reader's error is tall, as a player reading the curve would.
+      const letters = page.locator("button.elman-letter");
+      for (let i = 0; i < (await letters.count()); i++) {
+        const error = Number(/Error ([\d.]+)/.exec((await letters.nth(i).getAttribute("aria-label"))!)![1]);
+        if (error > 0.38) await act(letters.nth(i));
+      }
+      await act(button(page, "Check my cuts"));
+      await expect(page.locator(".elman-line")).toContainText("6 found, 0 wrong.");
+      await act(button(page, "See my result"));
     },
   },
   lstm: {
@@ -118,7 +163,7 @@ export const games: Record<string, Game> = {
           await tick(300);
         }
         await tick(50);
-        await act(page.locator(".vault-game > .game-btn"));
+        await act(primary(page, ".vault-top"));
         await tick(50);
       }
     },
@@ -126,19 +171,27 @@ export const games: Record<string, Game> = {
   "neural-language-model": {
     input: "touch",
     async play({ page, act }) {
-      const plan = [["dog", "horse"], ["bike"], ["cat", "dog", "bike"], ["cat", "horse", "bike"], ["dog", "horse", "car"], ["cat", "dog", "bike"]];
+      const plan = [["dog", "horse"], ["bike"], ["cat", "dog", "bike"], ["horse", "car"]];
       for (const words of plan) {
-        for (const word of words) await act(page.locator(`button.nlm-card:has(.nlm-word:text-is("${word}"))`));
+        for (const card of await page.locator(".nlm-card:not(.is-taught)").all()) {
+          const word = (await card.locator(".nlm-word").textContent())!;
+          await act(card.getByRole("button", { name: words.includes(word) ? "Big jump" : "Small shift" }));
+        }
         await act(button(page, "Teach it"));
-        await act(button(page, /^(Next lesson|See my score)$/));
+        await act(button(page, /^(Next lesson|Last round)$/));
       }
+      await act(button(page, "sat"));
+      await act(button(page, "slept"));
+      await act(button(page, "Let it learn"));
+      await expect(button(page, "See my result")).toBeVisible({ timeout: 10_000 });
+      await act(button(page, "See my result"));
     },
   },
   "rnn-language-model": {
     input: "touch",
     async play({ page, act }) {
-      for (const words of [["river", "the"], ["loan", "to", "the"], ["river", "we", "walked", "to", "the"]]) {
-        for (const word of words) await act(page.locator(".rnn-tiles button", { hasText: new RegExp(`^${word}$`) }));
+      for (const words of [["next door"], ["over there", "next door"], ["over there", "by the gate"]]) {
+        for (const phrase of words) await act(page.locator(".rnn-tiles button", { hasText: phrase }));
         await act(primary(page, ".rnn-actions"));
         await act(primary(page, ".rnn-actions"));
       }
@@ -160,36 +213,46 @@ export const games: Record<string, Game> = {
   },
   graves: {
     input: "mouse",
-    replayStatus: /^Line 0 \/ 8$/, // keeps the trained bot and starts a fresh set of lines
+    replayStatus: /^Line 1 \/ 8$/, // keeps the trained bot and starts a fresh set of lines
     async play({ page, act }) {
       await act(button(page, "Train my bot"));
-      await setRange(page, "#graves-temperature", 0.6);
-      for (let i = 0; i < 8 && !(await page.locator(".result-card").count()); i++) {
-        const finish = button(page, "Finish with my best line");
-        await act((await finish.count()) ? finish : button(page, "Write a line"));
+      // Hot enough for a star. The slider locks once a line has started.
+      await setRange(page, "#graves-temperature", 1);
+      await act(button(page, "Pick a letter"));
+      await expect(button(page, "Pick a letter")).toBeEnabled();
+      for (let i = 0; i < 8; i++) {
+        const write = button(page, "Write the rest"), finish = button(page, "Finish with my best line");
+        // A picked letter can end the line by itself.
+        if (await write.count()) { await act(write); const skip = button(page, "Skip to the end"); await expect(skip.or(finish).or(button(page, "Start another line")).first()).toBeVisible(); if (await skip.count()) await skip.click({ timeout: 2_000 }).catch(() => undefined); }
+        await expect(page.locator(".graves-odds")).toHaveCount(0);
+        if (await finish.count()) { await act(finish); break; }
+        await act(button(page, "Start another line"));
       }
+      await act(button(page, "Neither, the chance is the same"));
+      await act(button(page, "See my result"));
     },
   },
   "sequence-to-sequence": {
     input: "mouse",
     async play({ page, act }) {
-      for (const facts of [["fox", "at night", "red"], ["grey", "swims", "today"], ["small", "brown", "dog"]]) {
-        for (const fact of facts) await act(page.locator(".s2s-facts button", { hasText: new RegExp(`^${fact}$`) }));
-        await act(page.locator(".s2s-actions .game-btn"));
-        await act(page.locator(".s2s-actions .game-btn"));
+      // Pack everything, then leave out what the reader can guess.
+      for (const guessable of [[], ["lake", "ducks"], ["morning", "brown", "mail carrier", "letters"]]) {
+        await act(button(page, "Pack every word"));
+        for (const word of guessable) await act(page.locator(".s2s-sentence").getByRole("button", { name: word, exact: true }));
+        await act(button(page, "Read the note"));
+        await act(primary(page, ".s2s-actions"));
       }
     },
   },
   attention: {
     input: "touch",
     async play({ page, act }) {
-      const rounds = [[[0, 0], [2, 1], [1, 2]], [[0, 0], [1, 1], [2, 2], [3, 3], [6, 4], [5, 5], [4, 6]], [[0, 0], [2, 1], [3, 2], [2, 3], [4, 4], [4, 5]]];
-      for (const links of rounds) {
-        for (const [english, french] of links) {
-          await act(page.locator(".att-column").nth(0).locator("button").nth(english!));
-          await act(page.locator(".att-column").nth(1).locator("button").nth(french!));
+      // The word that takes the biggest share of each look, by position in the English sentence.
+      for (const looks of [[3, 6, 5, 4], [5, 7, 6], [12]]) {
+        for (const word of looks) {
+          await act(page.locator(".att-english button").nth(word));
+          await act(primary(page, ".att-actions"));
         }
-        await act(primary(page, ".att-actions"));
         await act(primary(page, ".att-actions"));
       }
     },
@@ -200,6 +263,10 @@ export const games: Record<string, Game> = {
       await expect(page.locator(".tok-loading")).toHaveCount(0, { timeout: 10_000 });
       const type = async (field: Locator, text: string) => { await field.focus(); await page.keyboard.type(text); };
       await type(page.locator("#tok-name-input"), "Ada Lovelace");
+      for (const pair of ["e and s", "es and t", "l and o", "lo and w"]) {
+        await act(page.locator(".tok-pairs").getByRole("button", { name: pair, exact: true }));
+        await act(button(page, "Glue it"));
+      }
       await type(page.getByLabel("A long word"), "international");
       for (const word of ["phytohemagglutinin", "strawberry"]) {
         const field = page.getByLabel("A real English word");
@@ -216,61 +283,85 @@ export const games: Record<string, Game> = {
     input: "mouse",
     clock: true,
     async play({ page, act, tick }) {
-      for (const bet of [2, 2, 1, 1]) {
-        await act(page.locator(".race-bets button").nth(bet));
-        await tick(2_000);
-        await act(page.locator(".race-actions .game-btn"));
-        await tick(50);
+      const back = (distance: number) => page.locator(".wire-distances").getByRole("button", { name: String(distance), exact: true });
+      // Two layers: look back 1 and 2, then 3, 6, 9, 12 and 15. That is 64 of the 66 wires.
+      await act(back(2));
+      await act(button(page, "+ Add a layer"));
+      for (const distance of [3, 6, 9, 12, 15]) await act(back(distance));
+      await act(button(page, "Play the signal"));
+      await tick(2_000);
+      await act(button(page, "See the real designs"));
+      await tick(3_000);
+      await act(button(page, "Stretch the sentence"));
+      for (const winner of [1, 2, 1, 2]) {
+        await act(page.locator(".game-choices button").nth(winner));
+        await act(primary(page, ".wire-actions"));
       }
     },
   },
   transformer: {
     input: "keyboard",
-    async play(d) {
-      const { page, act } = d;
-      await act(page.getByRole("button", { name: "The, word 1" })); await act(button(page, "Hide future words")); await act(button(page, "Next puzzle"));
-      await act(page.getByRole("button", { name: "on, word 4" })); await keyRange(d, "#query-direction", -3); await act(button(page, "Next puzzle"));
-      await keyRange(d, "#query-direction", 3); await act(button(page, "Hide future words")); await act(button(page, "Next puzzle"));
-      await act(page.getByRole("button", { name: "on, word 4" })); await act(button(page, "Hide future words")); await keyRange(d, "#query-direction", 3); await act(button(page, "Next puzzle"));
-      await act(page.getByRole("button", { name: "the, word 5" })); await act(button(page, "Hide future words")); await keyRange(d, "#query-direction", 2); await act(button(page, "See your result"));
+    async play({ page, act }) {
+      await expect(page.locator(".tf-to").first()).toBeEnabled({ timeout: 10_000 });
+      for (let i = 0; i < 6; i++) {
+        await act(page.locator(".tf-to.is-choice:not(:disabled), .tf-choices button").first());
+        await act(button(page, "Lock it in"));
+        await act(button(page, i < 5 ? "Next question" : "See your result"));
+      }
     },
   },
   pretraining: {
     input: "mouse",
     async play({ page, act }) {
-      for (const word of ["splendid", "delightful", "dreadful"]) await act(button(page, word));
+      await act(button(page, "Let the first one read 24 sentences"));
+      for (const word of ["splendid", "delightful", "dreadful"]) await act(page.locator(".pt-words button", { hasText: word }));
     },
   },
   bert: {
     input: "touch",
     async play({ page, act }) {
       const left = () => act(button(page, /Reveal a left clue/)), right = () => act(button(page, /Reveal a right clue/));
-      await left(); await right(); await act(button(page, "plane")); await act(button(page, "Next round"));
-      await right(); await act(button(page, "socks")); await act(button(page, "Next round"));
-      await right(); await act(button(page, "giraffe")); await act(button(page, "Next round"));
-      await left(); await right(); await act(button(page, "fish")); await act(button(page, "Next round"));
-      await right(); await right(); await act(button(page, "clock")); await act(button(page, "See your result"));
+      const word = (name: string) => act(page.locator(".bt-game .game-choices button", { hasText: name }));
+      await left(); await right(); await word("plane"); await act(button(page, "Next round"));
+      await right(); await word("socks"); await act(button(page, "Next round"));
+      await right(); await word("giraffe"); await act(button(page, "Next round"));
+      await left(); await right(); await word("fish"); await act(button(page, "Next round"));
+      await right(); await right(); await word("clock"); await act(button(page, "See your result"));
     },
   },
   "gpt-2": {
     input: "touch",
     async play({ page, act }) {
-      const card = (code: string) => act(page.locator(".g2-deck button").filter({ has: page.locator(`code:text-is("${code}")`) }));
-      await card("Please"); await card("Then"); await act(button(page, "Next hole"));
-      await card("TL;DR:"); await act(button(page, "Next hole"));
-      await card("cat = chat"); await card("="); await act(button(page, "Next hole"));
-      await card("Who?"); await card("A:"); await act(button(page, "See your scorecard"));
+      const next = () => act(primary(page, ".g2-game"));
+      await act(button(page, "More story")); await next();
+      await act(button(page, "A short summary")); await next();
+      // The cue survives losing one of its two example pages, and dies with both.
+      await act(button(page, "Remove: Forum post: the kite")); await act(button(page, "Count again without them"));
+      await expect(page.locator(".g2-written")).toHaveText("Ana needs a new bike.");
+      await act(button(page, "Remove: Forum post: the bike")); await act(button(page, "Count again without them"));
+      await expect(page.locator(".g2-written")).not.toHaveText("Ana needs a new bike."); await next();
+      await act(button(page, "More story")); await next();
+      await act(button(page, "Add: Phrase book")); await act(button(page, "Count again with it")); await next();
+      await act(button(page, "Lima")); await next();
     },
   },
   "scaling-laws": {
     input: "keyboard",
     async play(d) {
       const { page, act } = d;
-      for (const [i, steps] of [28, 44, 50].entries()) {
-        await keyRange(d, "#model-size", steps);
-        await act(button(page, "Drop my guess"));
-        await act(button(page, i < 2 ? "Next budget" : "See your result"));
-      }
+      await act(button(page, "Lock in my guess"));
+      await act(button(page, "Predict again with new axes"));
+      await act(button(page, "Across: ×10 steps")); await act(button(page, "Up: steps multiply"));
+      // The ruler meets every dot at the fit's own value, 2.12.
+      await setRange(page, "#sl-guess", 2.12);
+      await act(button(page, "Lock in my guess"));
+      await act(button(page, /smooth line/));
+      await act(button(page, "12%")); await act(button(page, "Give me the controls"));
+      await act(button(page, "Whole answer or nothing"));
+      await keyRange(d, "#sl-length", 15);
+      await act(button(page, "Keep this jump"));
+      await act(button(page, "Count each token")); await act(button(page, "Is it always the score?"));
+      await act(button(page, /stayed flat/)); await act(button(page, "See my result"));
     },
   },
   retrieval: {
@@ -280,6 +371,7 @@ export const games: Record<string, Game> = {
       await page.locator("#rag-passage-c").fill("Moss Museum opens at 09:00. When does it open?");
       await expect(page.getByTestId("retrieval-answer")).toHaveText("Moss Museum opens at 09:00.");
       await act(button(page, "Lock in the trick"));
+      await expect(page.locator("#rag-passage-a")).toBeVisible();
       // Fix: the official notice outranks the poisoned page.
       await page.locator("#rag-passage-a").fill("When does Moss Museum open? Moss Museum opens at 10:00.");
       await expect(page.getByTestId("retrieval-answer")).toHaveText("Moss Museum opens at 10:00.");
@@ -289,56 +381,122 @@ export const games: Record<string, Game> = {
   "gpt-3": {
     input: "mouse",
     async play({ page, act }) {
-      await act(button(page, "moon sun")); await act(button(page, "Next puzzle"));
-      await act(button(page, "Show another example")); await act(button(page, "red red")); await act(button(page, "Next puzzle"));
-      await act(button(page, "blue green red")); await act(button(page, "Next puzzle"));
-      await act(button(page, "Show another example")); await act(button(page, "green blue red")); await act(button(page, "Next puzzle"));
-      await act(button(page, "Show another example")); await act(button(page, "Show another example")); await act(button(page, "two one three")); await act(button(page, "See your result"));
+      const ask = (words: string) => act(page.locator(".g3-ask button", { hasText: words }));
+      const answer = async (words: string) => { await act(button(page, words)); await act(primary(page, ".g3-game")); };
+      await ask("cat dog"); await answer("moon sun");
+      await ask("cat dog fox"); await answer("blue green red");
+      await ask("dog dog cat"); await ask("dog cat dog"); await answer("green blue red");
+      await ask("cat fox cat"); await ask("cat fox fox"); await answer("two one three");
+      await ask("bee ant cat"); await answer("fig lime pear");
+      await act(button(page, "Lock in my guess")); await act(button(page, "See your result"));
     },
   },
   "mixture-of-experts": {
     input: "keyboard",
-    clock: true,
-    async play({ page, act, tick }) {
-      await act(button(page, "Start routing"));
-      for (let step = 0; step < 120 && !(await page.locator(".result-card").count()); step++) {
-        const expert = await page.evaluate(() => {
-          const front = document.querySelector(".moe-token.is-front");
-          if (!front || front.classList.contains("is-empty")) return -1;
-          const kind = Number([...front.classList].find((c) => c.startsWith("kind-"))!.slice(5));
-          const full = [...document.querySelectorAll(".moe-expert")].map((e) => e.classList.contains("is-full"));
-          return full[kind] ? full.findIndex((f) => !f) : kind;
-        });
-        if (expert >= 0) await page.keyboard.press(String(expert + 1));
-        await tick(300);
-      }
+    reducedMotion: true,
+    async play({ page, act }) {
+      await act(button(page, "One takes nearly all"));
+      await act(button(page, "Push them to share"));
+      await setRange(page, "#moe-push", 3);
+      await act(button(page, "Train again from scratch"));
+      await act(button(page, "What did each one learn?"));
+      await act(button(page, "Vowels")); await act(button(page, "See my result"));
+    },
+  },
+  clip: {
+    input: "keyboard",
+    async play({ page, act }) {
+      // Match each picture to its caption by reading both, as a player would.
+      const words = async (selector: string, label: boolean) => page.locator(selector).evaluateAll((nodes, named) => nodes.map((n) => named ? n.getAttribute("aria-label")!.replace(/^Picture \d: a /, "") : [...n.children].map((w) => w.textContent).join(" ")), label);
+      const captions = await words(".clip-cap", false), pictures = await words(".clip-grid > .clip-pic", true);
+      for (const [row, text] of pictures.entries()) await act(page.locator(".clip-cell").nth(row * 5 + captions.indexOf(text)));
+      await act(button(page, "Lock in my marks"));
+      await expect(page.locator("#play .goal-score")).toContainText("5 / 12");
+      await act(button(page, "Show the untrained model"));
+      await act(page.locator(".clip-pick button").nth(2));
+      await act(button(page, "Fast"));
+      await act(button(page, "Train"));
+      await expect(button(page, "Next: never seen")).toBeVisible({ timeout: 20_000 });
+      await act(button(page, "Next: never seen"));
+      for (let i = 0; i < 4; i++) await act(page.locator(".clip-guesses li").nth(i).getByRole("button", { name: "Names it" }));
+      await act(button(page, "Test it"));
+      await act(button(page, "Now try to fool it"));
+      await page.locator(".clip-page").focus();
+      await page.keyboard.press("Space");
+      await expect(page.locator(".clip-flips")).toHaveText(/^1 of 12 pixels flipped/);
+      await act(button(page, "See my score"));
     },
   },
   "human-feedback": {
     input: "touch",
-    async play({ page, act }) {
-      const answers = page.locator(".hf-pair").nth(0).locator(".hf-answer");
-      await act(answers.first());
+    async play({ page, act, tick }) {
+      await act(page.locator(".hf-pair").nth(0).locator(".hf-answer").first());
       await act(page.locator(".hf-pair").nth(1).locator(".hf-answer").first());
-      await act(button(page, "Now fix the judge"));
-      // Truth over style: the true answer against a fluent false one.
-      for (const text of ["Earth turns, so our side", "It doesn’t really.", "Ice is less dense", "Air molecules scatter"]) {
-        await act(page.locator(".hf-answer", { hasText: text }));
+      await act(button(page, "Train a better judge"));
+      // Label the pairs where style and substance pull apart, plus one about clear wording.
+      for (const text of ["", "It doesn’t really.", "Rivers wash salt", "", "Ice is less dense", "", "", "Air molecules scatter"]) {
+        if (text) await act(page.locator(".hf-answer", { hasText: text }));
+        await act(page.locator(".hf-actions button"));
+        await tick(600); // Next and Skip share a place, and two quick taps there are a double tap, which acts once.
       }
-      await act(button(page, "Test the judge"));
+      await act(button(page, "Train a model to please a judge"));
+      await setRange(page, "#hf-pressure", 3);
+      await act(button(page, "Stop here and ask people"));
+      await act(button(page, "See my result"));
     },
   },
   "chain-of-thought": {
     input: "touch",
     async play({ page, act }) {
-      await act(page.locator(".cot-start button"));
-      const wrongStep: [string, number][] = [["notebooks", 1], ["train", 2], ["stickers", 2], ["flour", 1], ["shirt", 2]];
-      for (let i = 0; i < 5; i++) {
-        const question = (await page.locator(".cot-question").textContent()) ?? "";
-        const step = wrongStep.find(([word]) => question.includes(word))?.[1] ?? 1;
-        await act(page.locator(".cot-step").nth(step));
-        await act(page.locator(".cot-verdict button"));
+      const cut = (op: string) => act(button(page, `Line break before ${op}`));
+      for (const op of ["−5", "−20", "+12"]) await cut(op);
+      await setRange(page, "#cot-guess", 88);
+      await act(button(page, "Run both lanes 100 times"));
+      await act(button(page, "Longer problem, same 4 lines"));
+      for (const op of ["−15", "−8", "+14"]) await cut(op);
+      await setRange(page, "#cot-guess", 64);
+      await act(button(page, "Run both lanes 100 times"));
+      await act(button(page, "Try it on real models"));
+      await setRange(page, "#cot-low", 5);
+      await setRange(page, "#cot-high", 50);
+      await act(button(page, "Turn written steps on"));
+      await act(page.getByRole("switch", { name: /Written steps/ }));
+      await act(button(page, "See my result"));
+    },
+  },
+  "induction-heads": {
+    input: "touch",
+    async play({ page, act }) {
+      // Detective work: test each head, then name the two whose removal changed the answer.
+      const heads = page.locator("button.ih-head");
+      const culprits: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        await act(heads.nth(i));
+        if ((await page.locator(".ih-actions .ih-line").textContent())!.includes("became")) culprits.push(i);
       }
+      expect(culprits).toHaveLength(2);
+      const advance = () => act(primary(page, ".ih-verdict"));
+      await act(button(page, "Name the two heads"));
+      for (const i of culprits) await act(heads.nth(i));
+      await act(button(page, "Lock in these two"));
+      await advance();
+      // "mapsum": one back from the last m, then the a after the first m, then the start marker.
+      for (const place of [5, 2, 0]) {
+        await act(page.locator("button.ih-tile").nth(place));
+        await expect(page.locator(".ih-verdict")).toHaveClass(/is-good/);
+        await advance();
+      }
+      for (let i = 0; i < 4; i++) {
+        await expect(page.locator(".ih-verdict")).toHaveCount(0);
+        const word = (await page.locator(".ih-game .ih-tile:not(.is-next)").allTextContents()).join("").trim();
+        const changes = ["lampol", "sundos", "qatarq", "tsarit"].includes(word);
+        await act(button(page, changes ? "It changes" : /^Still/));
+        await expect(page.locator(".ih-verdict")).toHaveClass(/is-good/);
+        await advance();
+      }
+      await act(button(page, /finishes the word/));
+      await advance();
+      await act(button(page, "See my result"));
     },
   },
   chinchilla: {
@@ -354,17 +512,18 @@ export const games: Record<string, Game> = {
   "tools-and-agents": {
     input: "mouse",
     async play({ page, act }) {
-      for (const tool of [0, 1, 2]) {
-        await act(page.locator(".agent-tools button").nth(tool));
-        await act(page.locator(".agent-options button").first());
-      }
-      await act(page.locator(".agent-tools button").nth(3));
-      await act(page.locator(".agent-options button").first());
+      const think = (thought: string) => act(page.locator(".agent-next button", { hasText: thought }));
+      await think("I need to look it up"); await think("This dinner was in Ginza");
+      // Leave out the service charge, get turned away, and react to that.
+      await think("so the bill is"); await think("I need today’s rate"); await think("so I divide"); await think("I can answer");
+      await expect(page.locator(".agent-seen.is-no").first()).toContainText("10% service");
+      await think("10% service goes on top"); await think("so I divide"); await think("I can answer");
     },
   },
   chatgpt: {
     input: "keyboard",
     async play({ page, act }) {
+      await act(button(page, /^Temple, noodles, river walk/)); await act(button(page, "Now test its memory"));
       await act(button(page, "4 messages"));
       // Small talk first, so the name and the Oslo change are the last things it reads.
       for (const move of ["Ask what to pack", "Ask about rain", "Plan a trip to Kyoto", "Say your name", "Change it to Oslo"]) await act(button(page, move));
@@ -373,57 +532,121 @@ export const games: Record<string, Game> = {
   "open-models": {
     input: "mouse",
     async play({ page, act }) {
-      await act(page.locator(".om-presets button").nth(1));
-      await act(page.locator(".om-bits button").first());
-      for (const model of [12, 10, 9]) await act(page.locator(".om-models button").nth(model));
+      for (const bits of ["4 bits", "1 bit", "8 bits"]) {
+        await act(button(page, bits)); await act(button(page, /^Send the/));
+        await act(button(page, /^(Next job|Now a real language model)$/));
+      }
+      await act(button(page, "16 GB")); await act(button(page, /^Qwen3 14B/)); await act(button(page, "See my result"));
     },
   },
   "gpt-4": {
     input: "touch",
     async play({ page, act }) {
-      for (const [tile, answer] of [[2, "Lighthouse"], [2, "Snowman"], [8, "Hot-air balloon"]] as const) {
-        await act(page.getByRole("button", { name: `Reveal tile ${tile}` }));
-        await act(page.locator(".vision-side .game-choices button", { hasText: answer }));
-        await act(button(page, /^(Next picture|See your score)$/));
+      await act(button(page, "Cut it into patches"));
+      for (const picks of [[5], [1, 3, 6], [13, 15]]) {
+        for (const patch of picks) await act(page.getByRole("button", { name: new RegExp(`^Patch ${patch}:`) }));
+        await act(button(page, "Check my patches"));
+        await act(button(page, /^(Next question|See your score)$/));
       }
     },
   },
   dpo: {
     input: "touch",
     async play({ page, act }) {
-      for (let round = 0; round < 10; round++) {
-        // Prefer the answer that is neither vague nor in pirate voice.
-        const best = await page.evaluate(() => {
-          const cards = [...document.querySelectorAll(".dpo-answer")];
-          const vague = /depends|lots of ways|big topic/;
-          const score = (card: Element) => (vague.test(card.textContent ?? "") ? 0 : 2) + (card.querySelector("em") ? 0 : 1);
-          return cards.indexOf(cards.slice().sort((a, b) => score(b) - score(a))[0]!);
-        });
-        await act(page.locator(".dpo-answer").nth(best));
+      for (const text of ["Boil it for nine", "Air scatters", "About 20 minutes"]) await act(page.locator(".dpo-answer", { hasText: text }));
+      await act(button(page, "Seal the set and train"));
+      const bar = (i: number) => act(page.locator("button.dpo-bar").nth(i));
+      await bar(0);
+      await act(button(page, "Train"));
+      await act(button(page, "Set the pull yourself"));
+      await setRange(page, "#dpo-beta", 3);
+      await bar(1);
+      await act(button(page, "Train"));
+      await act(button(page, "See my result"));
+    },
+  },
+  features: {
+    input: "mouse",
+    async play({ page, act }) {
+      const place = async (arrows: Record<string, [number, number]>) => {
+        const box = (await page.locator(".feat-stage-plane .feat-plane").boundingBox())!, unit = box.width / 3;
+        const at = (angle: number, size: number) => [box.x + box.width / 2 + Math.cos((angle * Math.PI) / 180) * size * unit, box.y + box.height / 2 - Math.sin((angle * Math.PI) / 180) * size * unit] as const;
+        for (const [name, [angle, size]] of Object.entries(arrows)) {
+          const handle = (await page.getByRole("slider", { name, exact: true }).locator(".feat-hit").boundingBox())!;
+          await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(...at(angle, size), { steps: 4 });
+          await page.mouse.up();
+        }
+      };
+      const trained = { timeout: 60_000 };
+      // All five, evenly spread. Soup goes out of the way first so no letter is dropped on another.
+      await page.locator(".feat-stage-plane").scrollIntoViewIfNeeded();
+      await place({ Soup: [308, 1.1], Jazz: [236, 1.1], Chess: [164, 1.1], Bridges: [20, 1.1], Rain: [92, 1.1] });
+      await act(button(page, "Lock it in"));
+      await button(page, "Hide the arrows").click(trained);
+      // The dots form five spokes: point the probe along the far ends of each.
+      const spokes = await page.evaluate(() => {
+        const far = [...document.querySelectorAll(".feat-dots circle")].map((c) => [Number(c.getAttribute("cx")), -Number(c.getAttribute("cy"))] as const).filter(([x, y]) => Math.hypot(x, y) > 80);
+        const angle = ([x, y]: readonly [number, number]) => (Math.round((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+        const near = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) <= 6;
+        const angles = far.map(angle), picked: number[] = [];
+        while (picked.length < 5) {
+          const left = angles.filter((a) => !picked.some((p) => Math.abs(((a - p + 540) % 360) - 180) < 30));
+          picked.push(left.reduce((best, a) => (left.filter((b) => near(a, b)).length > left.filter((b) => near(best, b)).length ? a : best)));
+        }
+        return picked;
+      });
+      for (const angle of spokes) {
+        await page.locator(".feat-range input").fill(String(angle));
+        await act(button(page, "Pin this direction"));
       }
+      await act(button(page, "Can a machine find them?"));
+      await button(page, "Turn one up").click(trained);
+      // The clamped idea and its two neighbours are reported; the two on the far side are not.
+      const reported = await page.evaluate(() => {
+        const tips = [...document.querySelectorAll(".feat-plane .feat-arrow circle")].map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))] as const);
+        return tips.map(([x, y]) => x * tips[0]![0] + y * tips[0]![1] > 0);
+      });
+      for (const [i, on] of reported.entries()) await act(page.locator(".feat-calls").nth(i).getByRole("button", { name: on ? "Reported" : "Silent" }));
+      await act(button(page, "Hold it at 10×"));
+      await act(button(page, "See your score"));
     },
   },
   reasoning: {
     input: "touch",
     async play({ page, act }) {
-      const op = (label: string) => act(page.locator(".rs-ops button", { hasText: label }).first());
-      await act(page.locator(".rs-intro button"));
-      const plans = [["+3", "×2"], ["+4", "×3", "−2"], ["×2", "+5", "+5", "×2"]];
-      for (const [i, plan] of plans.entries()) {
-        if (i === 2) { await op("−3"); await act(page.locator(".rs-ops button").last()); } // a wrong step, then undo
-        for (const label of plan) await op(label);
-        await act(page.locator(".rs-reveal button"));
-      }
+      const op = (label: string) => act(page.locator(".rs-ops button", { hasText: label }));
+      await op("×3");
+      await act(button(page, "Undo")); // a wrong step stays in the tree as a dead branch
+      await expect(page.locator(".rs-cross")).toHaveCount(1);
+      for (const label of ["+4", "×3", "−2"]) await op(label);
+      await act(button(page, "Reward a model"));
+      const tries = page.locator(".rs-tries button");
+      for (let i = 0; i < 8; i++) if ((await tries.nth(i).textContent())!.startsWith("47")) await act(tries.nth(i));
+      await act(button(page, "Train on these rewards"));
+      await act(page.locator(".rs-bets button", { hasText: "then check" }));
+      await act(button(page, "Hide the answer key"));
+      await act(button(page, "The perfect checker"));
+      for (const n of ["1", "4", "16", "64"]) await act(button(page, n));
+      await act(button(page, "What did a real model do?"));
+      await setRange(page, "#rs-64", 85);
+      await setRange(page, "#rs-1000", 92);
+      await act(button(page, "Lock in both"));
+      await act(button(page, "See my result"));
     },
   },
   now: {
     input: "mouse",
     async play({ page, act }) {
-      const ranges = page.locator(".now-range input");
-      await ranges.nth(0).fill("3");
-      await ranges.nth(1).fill("4");
-      await act(page.locator(".now-tool input"));
-      await act(page.locator(".now-send .game-btn.is-primary"));
+      const ask = button(page, "Ask the questions");
+      await expect(ask).toBeDisabled();
+      await act(button(page, /My train was late again/)); await act(button(page, /That song is stuck/));
+      await act(ask); await act(button(page, "Next round"));
+      await act(button(page, "Layers share one copy")); await expect(ask).toBeDisabled();
+      await act(button(page, /I burnt the toast/)); await act(button(page, /That film was/)); await act(ask); await act(button(page, "Next round"));
+      await act(button(page, "4 bits")); await act(ask); await act(button(page, "See the real numbers"));
+      await act(button(page, "100,000 tokens")); await act(button(page, "One last guess")); await act(button(page, "ter"));
     },
   },
 };

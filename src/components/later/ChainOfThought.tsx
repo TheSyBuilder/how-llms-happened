@@ -3,71 +3,139 @@ import '../../styles/games/chain-of-thought.css';
 import {useEffect,useRef,useState} from 'preact/hooks';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
-import {useGameActive} from '../game/useGameActive';
-import {usePlayed} from './played';
+import {usePart} from '../game/usePart';
+import {reducedMotion,usePlayed} from './played';
+import Guess from './Guess';
+import {COLUMNS,MIDDLE,RUNS,SLIP,answer,apply,chainStars,groups,guessPoints,histogram,label,large,problems,run,scores,small,splitFault,splitPoints,type Problem,type Score} from './chain-sim';
 
-export const SECONDS=20;
-export type Puzzle={q:string;steps:string[];bad:number;why:string};
-// Each worked solution has exactly one wrong step; the steps after it follow correctly from the mistake.
-export const puzzles:Puzzle[]=[
- {q:'Buy 3 notebooks at $4 each. Delivery is $3 for the whole order. What is the total?',steps:['3 notebooks × $4 = $12','Delivery: 3 × $3 = $9','Total: $12 + $9 = $21'],bad:1,why:'Delivery is $3 once, so the total is $15.'},
- {q:'A train leaves at 9:40 and the trip takes 1 hour 35 minutes. When does it arrive?',steps:['9:40 + 1 hour = 10:40','10:40 + 20 minutes = 11:00','11:00 + 15 minutes = 11:05','It arrives at 11:05.'],bad:2,why:'11:00 + 15 minutes is 11:15.'},
- {q:'Sam has 24 stickers, gives a third to Ana, then buys 5 more. How many does Sam have?',steps:['A third of 24 is 8.','24 − 8 = 16','16 + 5 = 22','Sam has 22 stickers.'],bad:2,why:'16 + 5 is 21.'},
- {q:'A recipe for 4 people uses 300 g of flour. How much flour for 6 people?',steps:['300 g ÷ 4 = 75 g per person','6 × 75 g = 400 g','Use 400 g of flour.'],bad:1,why:'6 × 75 g is 450 g.'},
- {q:'A $40 shirt is 25% off, then 10% tax is added to the sale price. What do you pay?',steps:['25% of $40 = $10','Sale price: $40 − $10 = $30','Tax: 10% of $40 = $4','Total: $30 + $4 = $34'],bad:2,why:'The tax is on the $30 sale price: $3, so the total is $33.'}
-];
-export const MAX_POINTS=puzzles.length*150;
-// 50 for finding the step, plus 5 for every second left on the clock.
-export const stepPoints=(correct:boolean,remaining:number)=>correct?50+Math.round(5*Math.min(SECONDS,Math.max(0,remaining))):0;
-export const chainStars=(found:number,points:number):0|1|2|3=>found===puzzles.length&&points>=550?3:found>=4?2:found>=2?1:0;
-const shuffled=()=>puzzles.map((_,i)=>i).sort(()=>Math.random()-.5);
+const DOTS=5,ROW=5.6,COL=30,FLOOR=122;
+// One dot per attempt, stacked by how far the answer landed from the right one.
+function Histogram({values,right,name}:{values:number[];right:number;name:string}){
+ const counts=histogram(values,right),good=counts[MIDDLE]!;
+ return <svg class="cot-hist" viewBox={`0 0 ${COLUMNS*COL} 146`} role="img" aria-label={`${name}: ${good} of ${values.length} attempts gave exactly ${right}.`}>
+  <rect x={MIDDLE*COL} y="0" width={COL} height={FLOOR} class="cot-right-band"/>
+  <path d={`M0 ${FLOOR}H${COLUMNS*COL}`} class="cot-axis"/>
+  {counts.map((n,c)=><g class={c===MIDDLE?'is-right':''}>{Array.from({length:n},(_,i)=><circle cx={c*COL+4+(i%DOTS)*5.5} cy={FLOOR-4-Math.floor(i/DOTS)*ROW} r="2.3"/>)}</g>)}
+  <text x="2" y="140">Too low</text><text x={COLUMNS*COL/2} y="140" text-anchor="middle" class="cot-answer">{`${right} ✓`}</text><text x={COLUMNS*COL-2} y="140" text-anchor="end">Too high</text>
+ </svg>;
+}
 
+// The rule as a picture: what sharing a line does to every operation on it.
+function SlipRule({most}:{most:number}){
+ return <figure class="cot-rule"><figcaption>The solver holds one number. The more operations it does on one line, the more often each of them slips.</figcaption>
+  <ol dir="ltr">{SLIP.slice(1,most+1).map((slip,i)=><li><span class="cot-rule-bar" style={`--h:${slip/50}`} aria-hidden="true"/><b>{`${slip}%`}</b><small>{i+1}</small></li>)}</ol>
+  <p>Operations on the line</p></figure>;
+}
+
+const LINE_END=(m:number)=>`Each slips ${SLIP[m]}%`;
+function Lane({problem,cuts,spent,done,onCut}:{problem:Problem;cuts:boolean[];spent:boolean;done:boolean;onCut?:(i:number)=>void}){
+ const sizes=groups(problem.ops.length,cuts);let at=0,value=problem.start;
+ return <ol class="cot-lines">{sizes.map((m,line)=>{
+  const first=at,ops=problem.ops.slice(at,at+m);at+=m;
+  const from=value;value=ops.reduce(apply,value);
+  return <li key={first}>
+   {onCut&&!done&&line>0&&<button type="button" class="cot-cut is-join" aria-pressed="true" data-cut={first-1} aria-label={`Line break before ${label(ops[0]!)}`} onClick={()=>onCut(first-1)}><span aria-hidden="true">↵</span></button>}
+   <span class="cot-work" dir="ltr"><b class={`cot-held${line&&!done?' is-unknown':''}`}>{line&&!done?'?':from}</b>
+    {ops.map((o,i)=><>{i>0&&(onCut&&!done?<button type="button" class="cot-cut" aria-pressed="false" data-cut={first+i-1} disabled={spent} aria-label={`Line break before ${label(o)}`} onClick={()=>onCut(first+i-1)}><span aria-hidden="true">↵</span></button>:null)}<b class="cot-op">{label(o)}</b></>)}
+    <span class="cot-out">{`= ${done?value:'?'}`}</span></span>
+   <small>{LINE_END(m)}</small>
+  </li>;})}</ol>;
+}
+
+const X0=34,X1=352,Y0=218,Y1=26;
+const sx=(size:number)=>X0+12+(Math.log10(size)-Math.log10(.3))/(Math.log10(700)-Math.log10(.3))*(X1-X0-18),sy=(rate:number)=>Y0-rate/60*(Y0-Y1);
+function Mark({family,x,y,class:name}:{family:Score['family'];x:number;y:number;class:string}){
+ return family==='PaLM'?<circle cx={x} cy={y} r="6.5" class={name}/>:family==='GPT'?<rect x={x-6} y={y-6} width="12" height="12" class={name}/>:<path d={`M${x} ${y-7.5}L${x+7.5} ${y+6}H${x-7.5}Z`} class={name}/>;
+}
+function ScaleChart({on,guesses}:{on:boolean;guesses?:[number,number]}){
+ const families=['LaMDA','GPT','PaLM'] as const;
+ return <figure class="cot-scale"><svg viewBox="0 0 360 256" role="img" aria-label={on?'Math problems solved with written steps. Every model under 10 billion parameters is at or below its score without steps. PaLM 540B rises from 17.9% to 56.9%.':'Math problems solved without written steps. Scores stay under 18% at every model size.'}>
+   {[0,20,40,60].map(v=><g><path d={`M${X0} ${sy(v)}H${X1}`} class="cot-grid"/><text x={X0-6} y={sy(v)+4} text-anchor="end">{v}</text></g>)}
+   {[[1,'1B'],[10,'10B'],[100,'100B']].map(([v,name])=><g><path d={`M${sx(v as number)} ${Y0}v5`} class="cot-axis"/><text x={sx(v as number)} y={Y0+19} text-anchor="middle">{name}</text></g>)}
+   <text x={(X0+X1)/2} y="252" text-anchor="middle">Model size, in parameters</text>
+   <text x={X0+4} y={Y1-4}>% of problems solved</text>
+   {families.map(f=>{const points=scores.filter(s=>s.family===f);return <path d={'M'+points.map(s=>`${sx(s.size)} ${sy(on?s.on:s.off)}`).join('L')} class="cot-family"/>;})}
+   {on&&scores.map(s=><path d={`M${sx(s.size)} ${sy(s.off)}V${sy(s.on)}`} class={`cot-stem${s.on<s.off?' is-worse':''}`}/>)}
+   {on&&scores.map(s=><Mark family={s.family} x={sx(s.size)} y={sy(s.off)} class="cot-ghost"/>)}
+   {scores.map(s=><Mark family={s.family} x={sx(s.size)} y={sy(on?s.on:s.off)} class={`cot-mark${on?s.on<s.off?' is-worse':' is-better':''}`}/>)}
+   {guesses&&([[small,guesses[0]],[large,guesses[1]]] as const).map(([s,g])=><path d={`M${sx(s.size)-11} ${sy(Math.min(60,g))}h22`} class="cot-guess"/>)}
+  </svg><figcaption>{families.map(f=><span><svg viewBox="0 0 18 18" aria-hidden="true"><Mark family={f} x={9} y={9} class="cot-mark"/></svg>{f}</span>)}<span><i class="cot-guess-key" aria-hidden="true"/>Your guess</span></figcaption></figure>;
+}
+
+type Outcome={now:number[];lines:number[];guess:number;right:number;nowRight:number;broken:boolean;fault:ReturnType<typeof splitFault>};
 export default function ChainOfThought(){
  const touch=usePlayed('chain-of-thought');
- const [order,setOrder]=useState(shuffled);const [index,setIndex]=useState(-1);
- const [picked,setPicked]=useState<number|null>(null);const [timedOut,setTimedOut]=useState(false);
- const [remaining,setRemaining]=useState(SECONDS);const [points,setPoints]=useState(0);const [found,setFound]=useState(0);
- const [result,setResult]=useState<GameResult|null>(null);const [gain,setGain]=useState(0);
- const clock=useRef({elapsed:0,last:0}),root=useRef<HTMLDivElement>(null),active=useGameActive(root);
- const puzzle=index>=0?puzzles[order[index]!]!:null,answered=picked!==null||timedOut;
+ const [round,setRound]=useState(0);const [cuts,setCuts]=useState<boolean[]>([]);
+ const [guess,setGuess]=useState(50);const [outcome,setOutcome]=useState<Outcome|null>(null);const [shown,setShown]=useState(RUNS);
+ const [points,setPoints]=useState(0);const [history,setHistory]=useState<Outcome[]>([]);
+ const [low,setLow]=useState(15);const [high,setHigh]=useState(30);const [flipped,setFlipped]=useState(false);const [on,setOn]=useState(false);
+ const [result,setResult]=useState<GameResult|null>(null);
+ const root=useRef<HTMLDivElement>(null),refocus=useRef<number|null>(null),verdict=useRef<HTMLDivElement>(null);
+ const problem=problems[round],count=problem?.ops.length??0;
+ const mine=Array.from({length:Math.max(0,count-1)},(_,i)=>cuts[i]??false),sizes=problem?groups(count,mine):[];
+ usePart(root,round);
+ // Cutting moves the button to a new line, so put the focus back on it.
+ useEffect(()=>{if(refocus.current!==null){root.current?.querySelector<HTMLElement>(`[data-cut="${refocus.current}"]`)?.focus();refocus.current=null;}},[cuts]);
  useEffect(()=>{
-  if(!puzzle||answered||!active)return undefined;
-  clock.current.last=performance.now();
-  const timer=setInterval(()=>{
-   const now=performance.now();clock.current.elapsed+=Math.min(.25,(now-clock.current.last)/1000);clock.current.last=now;
-   const left=SECONDS-clock.current.elapsed;setRemaining(Math.max(0,left));if(left<=0)setTimedOut(true);
-  },100);
-  // Charge the part of a tick played before a pause, so pausing never adds time.
-  return ()=>{clearInterval(timer);clock.current.elapsed+=Math.min(.25,(performance.now()-clock.current.last)/1000);};
- },[index,answered,active]);
- const start=()=>{touch();clock.current.elapsed=0;setIndex(0);setPicked(null);setTimedOut(false);setRemaining(SECONDS);};
- const pick=(i:number)=>{
-  if(!puzzle||answered)return;touch();
-  const left=SECONDS-clock.current.elapsed;setPicked(i);
-  const won=stepPoints(i===puzzle.bad,left);setGain(won);if(won){setFound(f=>f+1);setPoints(p=>p+won);}
+  if(!outcome||shown>=RUNS)return undefined;
+  const timer=setTimeout(()=>setShown(n=>Math.min(RUNS,n+5)),30);return ()=>clearTimeout(timer);
+ },[outcome,shown]);
+ useEffect(()=>{if(outcome||flipped)verdict.current?.scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});},[outcome,flipped]);
+ const cut=(i:number)=>{touch();refocus.current=i;setCuts(mine.map((c,j)=>j===i?!c:c));};
+ const go=()=>{
+  if(!problem)return;touch();
+  const right=answer(problem),now=run(problem,[count]),lines=run(problem,sizes),good=(v:number[])=>v.filter(x=>x===right).length;
+  const next={now,lines,guess,right:good(lines),nowRight:good(now),broken:sizes.length>1,fault:splitFault(problem,sizes)};
+  setOutcome(next);setShown(reducedMotion()?RUNS:0);
+  // With no line break both lanes do the same work. The run does not count, and the player goes back to try a break.
+  if(!next.broken)return;
+  setHistory(h=>[...h,next]);
+  setPoints(p=>p+guessPoints(guess,next.right)+(round===1?splitPoints(problem,sizes):0));
  };
- const next=()=>{
-  if(index+1<puzzles.length){clock.current.elapsed=0;setIndex(index+1);setPicked(null);setTimedOut(false);setRemaining(SECONDS);return;}
-  const stars=chainStars(found,points);
-  setResult({slug:'chain-of-thought',stars,score:{value:points,max:MAX_POINTS,label:'Points'},
-   headline:found===puzzles.length?`I caught all 5 wrong steps. ${points} points.`:`I caught ${found} of 5 wrong steps. ${points} points.`,
-   detail:'Every solution looked fluent. One step in each was wrong, and every step after it followed the mistake faithfully.',
-   shareText:`I spotted ${found} of 5 wrong steps in worked solutions, ${points} points. Showing the working only helps if someone checks it.`});
+ const next=()=>{setRound(round+1);setCuts([]);setGuess(50);setOutcome(null);};
+ const back=()=>{refocus.current=0;setCuts([...mine]);setOutcome(null);};
+ const flip=()=>{touch();setFlipped(true);setOn(true);setPoints(p=>p+guessPoints(low,small.on)+guessPoints(high,large.on));};
+ const finish=()=>{
+  const last=history.at(-1)!;
+  setResult({slug:'chain-of-thought',stars:chainStars(points),score:{value:points,max:100,label:'Points'},
+   headline:`My solver got ${last.nowRight} of 100 right at once, and ${last.right} when it wrote lines.`,
+   detail:`${last.fault?'A more even split of the longer problem would do better on average.':'You found the best way to split the longer problem.'} In the 2022 paper, examples with written steps in the prompt took PaLM 540B from 17.9% to 56.9% on school math problems, with no retraining. Every model under 10 billion parameters got worse.`,
+   shareText:`A toy solver got ${last.nowRight} of 100 right answering at once and ${last.right} when I let it write lines. The real result in the 2022 paper: 17.9% to 56.9%, and only for big models.`});
  };
- const replay=()=>{setOrder(shuffled());setIndex(-1);setPicked(null);setTimedOut(false);setRemaining(SECONDS);setPoints(0);setFound(0);setResult(null);};
- const left=Math.ceil(remaining);
+ const replay=()=>{setRound(0);setCuts([]);setGuess(50);setOutcome(null);setHistory([]);setPoints(0);setLow(15);setHigh(30);setFlipped(false);setOn(false);setResult(null);};
+ const left=problem?problem.lines-sizes.length:0,finished=!!outcome&&shown>=RUNS;
+ const goal=problem?'Break the work into lines, then predict how often the solver gets it right.':'Real models now. Predict what written steps do to a small one and a large one.';
  return <div class="later-game cot-game" ref={root}>
-  <GoalBar goal="Five worked solutions. Each has one wrong step. Tap it before the clock runs out." status={result?'Done':index<0?'Ready':`Solution ${index+1} / ${puzzles.length}`} score={{value:points,max:MAX_POINTS,label:'Points'}}/>
-  {result?<ResultCard result={result} onReplay={replay}/>:!puzzle?<div class="cot-start"><p>Fast and careful beats fast. Each solution gives you 20 seconds.</p><button type="button" class="game-btn is-primary" onClick={start}>Start</button></div>:<>
-   <div class="cot-head"><span class={`game-timer${!answered&&left<=5?' is-low':''}`} role="timer" aria-label={`${left} seconds left`}>{`0:${String(left).padStart(2,'0')}`}</span><p class="cot-question">{puzzle.q}</p></div>
-   <ol class="cot-steps" aria-label="Worked solution">{puzzle.steps.map((step,i)=>{
-    const state=!answered?'':i===puzzle.bad?' is-bad':i===picked?' is-miss':'';
-    return <li><button type="button" class={`cot-step${state}`} disabled={answered} aria-pressed={picked===i} onClick={()=>pick(i)}><span class="cot-num" aria-hidden="true">{i+1}</span><span dir="auto">{step}</span></button></li>;})}</ol>
-   {answered&&<div class="cot-verdict" aria-live="polite">
-    <p><strong>{picked===puzzle.bad?`Caught it. +${gain}`:timedOut?'Time’s up.':'Not that one.'}</strong> {`Step ${puzzle.bad+1} is wrong: ${puzzle.why}`}</p>
-    <button type="button" class="game-btn is-primary" onClick={next}>{index+1<puzzles.length?'Next solution':'See my result'}</button>
-   </div>}
+  <GoalBar goal={goal} status={result?'Done':`Round ${round+1} / 3`} score={{value:points,max:100,label:'Points'}}/>
+  {result?<ResultCard result={result} onReplay={replay}/>:problem?<>
+   <p class="cot-question">{problem.question}</p>
+   <div class="cot-lanes">
+    <section class="cot-lane"><h3>Answer now</h3><Lane problem={problem} cuts={mine.map(()=>false)} spent done={!!outcome}/>
+     {outcome&&<Histogram values={outcome.now.slice(0,shown)} right={answer(problem)} name="Answer now"/>}</section>
+    <section class="cot-lane is-mine"><h3>Your lines <span>{left===0?'No lines left':left===1?'1 line left':`${left} lines left`}</span></h3><Lane problem={problem} cuts={mine} spent={left===0} done={!!outcome} onCut={cut}/>
+     {outcome&&<Histogram values={outcome.lines.slice(0,shown)} right={answer(problem)} name="Your lines"/>}</section>
+   </div>
+   {outcome?<div class="cot-verdict" ref={verdict} aria-live="polite">{finished&&(!outcome.broken?<>
+     <p><strong>You did not break a line, so both lanes did the same work.</strong> {`They got ${outcome.nowRight} and ${outcome.right} right, and any difference is luck. This run does not count.`}</p>
+     <button type="button" class="game-btn is-primary" onClick={back}>Go back and break a line</button></>:<>
+     <p><strong>{`${outcome.nowRight} right at once. ${outcome.right} right with your lines.`}</strong> {`You said ${outcome.guess}.`} {round===0?'Same solver, same operations. Only the space to work changed.':!outcome.fault?'You spread the crowding out, which is the best split of four lines.':<>{outcome.fault.unused>0?`You left ${outcome.fault.unused} of your ${problem.lines} lines unused.`:`You put ${outcome.fault.most} operations on one line, so each of them slipped ${SLIP[outcome.fault.most as 3]}% of the time.`} <span>The best split uses all four lines and puts no more than two operations on any of them.</span></>}</p>
+     <button type="button" class="game-btn is-primary" onClick={next}>{round===0?'Longer problem, same 4 lines':'Try it on real models'}</button></>)}
+    </div>:<div class="cot-setup"><SlipRule most={count}/><div class="cot-bet">
+     <Guess id="cot-guess" label="Out of 100 tries, how many will your lines get right?" value={guess} unit="" onInput={v=>{touch();setGuess(v);}}/>
+     <button type="button" class="game-btn is-primary" onClick={go}>Run both lanes 100 times</button></div></div>}
+  </>:<>
+   <p class="cot-question">Real models answered grade-school math problems. Then each saw examples with the working written out. What changed?</p>
+   <div class="cot-real"><ScaleChart on={on} guesses={[low,high]}/>
+    <div class="cot-bet">{flipped?<div class="cot-verdict" ref={verdict} aria-live="polite">
+      <button type="button" class="game-btn cot-switch" role="switch" aria-checked={on} onClick={()=>setOn(!on)}>{on?'Written steps: on':'Written steps: off'}</button>
+      <p><strong>PaLM 540B: 17.9% to 56.9%.</strong> {`You said ${high}%.`}</p><p><strong>PaLM 8B: 4.9% to 4.1%.</strong> {`You said ${low}%.`}</p>
+      <p>All seven models under 10 billion parameters got worse. The authors read their steps and found them fluent but illogical.</p>
+      <button type="button" class="game-btn is-primary" onClick={finish}>See my result</button></div>
+     :<><p>These scores are without written steps.</p>
+      <Guess id="cot-low" label="PaLM 8B scores 4.9%. With written steps?" value={low} max={60} onInput={v=>{touch();setLow(v);}}/>
+      <Guess id="cot-high" label="PaLM 540B scores 17.9%. With written steps?" value={high} max={60} onInput={v=>{touch();setHigh(v);}}/>
+      <button type="button" class="game-btn is-primary" onClick={flip}>Turn written steps on</button></>}</div></div>
   </>}
-  <p class="toy-note">These solutions were written by hand with one planted error each; no language model wrote them.</p>
+  <p class="toy-note">The solver’s slip rates are a rule we made up. The model scores in round 3 are from the paper’s Table 2.</p>
  </div>;
 }

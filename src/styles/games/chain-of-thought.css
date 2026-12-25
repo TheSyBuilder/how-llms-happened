@@ -1,19 +1,80 @@
+/* Chain of thought: one solver, two lanes. */
 .cot-game { display:grid; gap:14px; }
-.cot-game .goal-bar { margin-block-end:0; }
-.cot-start { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); }
-.cot-head { display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:start; gap:12px; }
-.cot-question { font:700 clamp(19px, 3.6vw, 24px)/1.35 var(--display); }
-.cot-steps { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
-.cot-step { display:grid; grid-template-columns:36px minmax(0, 1fr); align-items:center; gap:10px; inline-size:100%; min-block-size:52px; padding:8px 14px; background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius); font:500 18px/1.35 var(--body); text-align:start; cursor:pointer; transition:transform 120ms ease, box-shadow 120ms ease; }
-.cot-step:hover:not(:disabled) { transform:translate(-2px, -2px); box-shadow:var(--shadow-hard); }
-.cot-step:disabled { cursor:default; }
-.cot-step > span[dir] { text-align:match-parent; }
-.cot-num { display:grid; place-items:center; inline-size:32px; block-size:32px; border:2px solid var(--ink); border-radius:50%; font:700 15px var(--display); }
-.cot-step.is-bad { border-color:var(--bad); box-shadow:inset 0 0 0 2px var(--bad); }
-.cot-step.is-bad .cot-num { background:var(--bad); border-color:var(--bad); color:var(--paper); }
-.cot-step.is-miss { border-style:dashed; color:var(--muted); }
-.cot-verdict { display:grid; gap:12px; padding:14px 16px; background:var(--surface); border:2px solid var(--ink); border-radius:var(--radius); box-shadow:var(--shadow-hard); animation:cot-in 200ms ease-out; }
-.cot-verdict > .game-btn { justify-self:start; }
-@keyframes cot-in { from { opacity:0; transform:translateY(6px); } }
-@media (max-width:420px) { .cot-head { grid-template-columns:1fr; } .cot-head .game-timer { justify-self:start; } .cot-step { font-size:16px; } }
-@media (prefers-reduced-motion: reduce) { .cot-step, .cot-verdict { transition:none; animation:none; } .cot-step:hover:not(:disabled) { transform:none; } }
+.cot-game > * { min-inline-size:0; }
+.chapter-page .cot-game .goal-bar { margin-block-end:0; }
+.cot-game p { margin:0; }
+.cot-question { font:600 clamp(17px, 2.2vw, 20px)/1.4 var(--display); }
+.cot-lanes { display:grid; gap:12px; }
+.cot-lane { display:flex; flex-direction:column; gap:10px; min-inline-size:0; padding:12px 14px; background:var(--surface); border:2px solid var(--line); border-radius:var(--radius); }
+.cot-lane.is-mine { border-color:var(--ink); }
+.cot-lane h3 { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; font-size:18px; line-height:1.3; letter-spacing:-.02em; }
+.cot-lane h3 span { color:var(--muted); font:500 14px/1.6 var(--body); letter-spacing:0; }
+.cot-lines { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.cot-lines li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding-block:4px; border-block-end:1px solid var(--line); }
+.cot-lines small { margin-inline-start:auto; color:var(--muted); font-size:13px; }
+.cot-work { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.cot-held,.cot-op { display:grid; place-items:center; min-inline-size:36px; block-size:36px; padding-inline:6px; border-radius:8px; font:700 17px/1 var(--display); font-variant-numeric:tabular-nums; }
+.cot-held { border:2px solid var(--ink); background:var(--accent); color:var(--on-accent); }
+.cot-held.is-unknown { background:none; color:var(--muted); border-style:dashed; }
+.cot-op { background:var(--paper); }
+.cot-out { padding-inline:4px; font:700 17px/1 var(--display); font-variant-numeric:tabular-nums; }
+.cot-cut { display:grid; place-items:center; inline-size:44px; block-size:44px; padding:0; background:none; color:var(--deep); border:0; cursor:pointer; }
+.cot-cut span { display:grid; place-items:center; inline-size:28px; block-size:28px; border:2px dashed var(--deep); border-radius:8px; font:700 15px/1 var(--display); }
+.cot-cut[aria-pressed="true"] span { background:var(--ink); color:var(--paper); border:2px solid var(--ink); }
+.cot-cut:hover:not(:disabled) span { background:var(--accent); color:var(--on-accent); border-style:solid; }
+.cot-cut:disabled { opacity:.35; cursor:default; }
+.cot-setup { display:grid; gap:16px; }
+.cot-rule { display:grid; gap:8px; margin:0; }
+.cot-rule figcaption { font-size:15px; line-height:1.45; }
+.cot-rule ol { display:flex; align-items:end; gap:8px; margin:0; padding:0; list-style:none; }
+.cot-rule li { display:grid; justify-items:center; gap:2px; flex:0 1 52px; font-size:14px; line-height:1.3; }
+.cot-rule-bar { inline-size:100%; block-size:calc(var(--h) * 64px); order:0; background:var(--muted); border-radius:3px 3px 0 0; }
+.cot-rule li b { order:-1; font:600 14px/1.3 var(--display); }
+.cot-rule li small { inline-size:100%; padding-block-start:2px; border-block-start:2px solid var(--ink); font-size:14px; text-align:center; }
+.cot-rule > p { color:var(--muted); font-size:13px; }
+.cot-bet { display:grid; align-content:start; gap:12px; font-size:16px; line-height:1.45; }
+.cot-bet > .game-btn,.cot-verdict > .game-btn { justify-self:start; }
+.cot-hist { display:block; inline-size:100%; block-size:auto; margin-block-start:auto; }
+.cot-hist circle { fill:var(--muted); }
+.cot-hist .is-right circle { fill:var(--deep); }
+.cot-right-band { fill:var(--accent); opacity:.28; }
+.cot-hist text { fill:var(--muted); font:500 13px var(--body); }
+.cot-hist .cot-answer { fill:var(--ink); font-weight:700; }
+.cot-axis { fill:none; stroke:var(--ink); stroke-width:2; }
+.cot-verdict { display:grid; gap:12px; font-size:16px; line-height:1.45; }
+.cot-lanes + .cot-verdict { min-block-size:104px; align-content:start; }
+.cot-verdict strong { font:700 18px/1.35 var(--display); }
+.cot-real { display:grid; gap:16px; }
+.cot-scale { margin:0; }
+.cot-scale > svg { display:block; inline-size:100%; max-inline-size:560px; block-size:auto; }
+.cot-scale text { fill:var(--muted); font:500 13px var(--body); }
+.cot-grid { stroke:var(--line); stroke-width:1; }
+.cot-family { fill:none; stroke:var(--muted); stroke-width:1.5; }
+.cot-mark { fill:var(--surface); stroke:var(--ink); stroke-width:2; }
+.cot-mark.is-better { fill:var(--accent); }
+.cot-mark.is-worse { fill:var(--bad); }
+.cot-ghost { fill:none; stroke:var(--muted); stroke-width:1; stroke-dasharray:2 2; }
+.cot-stem { stroke:var(--ink); stroke-width:2; }
+.cot-stem.is-worse { stroke:var(--bad); }
+.cot-guess { stroke:var(--ink); stroke-width:4; }
+.cot-scale figcaption { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; }
+.cot-scale figcaption span { display:inline-flex; align-items:center; gap:6px; }
+.cot-scale figcaption svg { inline-size:18px; block-size:18px; }
+.cot-guess-key { inline-size:18px; block-size:4px; background:var(--ink); }
+.cot-switch[aria-checked="true"] { background:var(--accent); color:var(--on-accent); }
+@media (min-width:640px) { .cot-lanes { grid-template-columns:repeat(2, minmax(0, 1fr)); } .cot-setup { grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); gap:24px; } }
+@media (min-width:760px) { .cot-real { grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); gap:24px; align-items:start; } }
+/* On a phone the lane the player works on and the bet come first; the lane to compare with and the rule follow. */
+@media (max-width:639px) {
+ .cot-lanes,.cot-setup { display:contents; }
+ .cot-game { gap:10px; }
+ .cot-lane { gap:8px; padding-block:10px; }
+ .cot-bet { gap:8px; }
+ .cot-lane.is-mine { order:1; }
+ .cot-bet { order:2; }
+ .cot-lane { order:3; }
+ .cot-verdict { order:4; }
+ .cot-rule { order:5; }
+ .cot-game > .toy-note { order:6; }
+}
+@media (max-width:420px) { .cot-held,.cot-op { min-inline-size:32px; padding-inline:4px; font-size:16px; } }

@@ -1,15 +1,18 @@
-/* "Your bot says…": train a character model on your own text, then dial temperature. Tokens only; logical properties. */
+/* "Your bot says…": train a letter counter on your own text, then watch it pick, append and read back. Tokens only; logical properties. */
 .graves-game { margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
 .graves-label { display:flex; justify-content:space-between; gap:10px; margin-block-end:8px; font:600 16px/1.3 var(--display); }
 .graves-label output { font-variant-numeric:tabular-nums; }
 .graves-game textarea { box-sizing:border-box; display:block; inline-size:100%; min-block-size:180px; padding:12px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); font:16px/1.5 var(--body); resize:vertical; }
 .graves-game textarea:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
+.graves-heat > p:first-child { margin:0 0 10px; font-size:16px; line-height:1.45; }
+.graves-heat { padding-block-end:10px; }
+@media (max-width:640px) { .graves-game textarea { block-size:136px; min-block-size:120px; } }
 .graves-count { margin-block:6px 12px; color:var(--muted); font-size:14px; }
 .graves-actions { display:flex; flex-wrap:wrap; gap:10px; margin-block:12px; }
 .graves-stats { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-block:0 14px; color:var(--muted); font-size:15px; }
 .graves-link { min-block-size:44px; padding:0 4px; background:none; color:var(--ink); border:0; font:600 15px/1 var(--display); text-decoration:underline; text-decoration-thickness:2px; cursor:pointer; }
 .graves-link:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
-.graves-range { display:block; inline-size:100%; min-block-size:44px; margin:0; accent-color:var(--deep); cursor:pointer; }
+.graves-range { display:block; inline-size:100%; block-size:44px; min-block-size:44px; margin:0; accent-color:var(--deep); cursor:pointer; }
 .graves-ends { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:13px; }
 .graves-hint { margin-block:10px 0; color:var(--muted); font-size:14px; }
 .graves-paper { min-block-size:96px; margin-block-start:8px; padding:14px 16px; background:var(--paper); border:2px solid var(--ink); border-radius:var(--radius, 12px); }
@@ -21,3 +24,52 @@
 .graves-history li { display:flex; gap:8px; align-items:baseline; overflow-wrap:anywhere; }
 .graves-history li > span:first-child { flex:none; font-variant-numeric:tabular-nums; }
 .graves-history b { margin-inline-start:auto; color:var(--ink); }
+.graves-seen { padding-block:2px; box-shadow:0 0 0 2px var(--deep); border-radius:3px; white-space:pre-wrap; }
+.graves-new { background:var(--accent); color:var(--on-accent); font-weight:inherit; }
+.graves-cursor { display:inline-block; inline-size:2px; block-size:1em; margin-inline-start:4px; background:var(--ink); vertical-align:-.12em; }
+.graves-odds { display:grid; gap:4px; margin-block-start:12px; min-block-size:196px; align-content:start; }
+.graves-bar { display:grid; grid-template-columns:78px minmax(0, 1fr) 44px; align-items:center; gap:10px; min-block-size:24px; padding-inline:4px; font-size:14px; }
+.graves-bar > b { font:600 16px/1.2 var(--display); }
+.graves-bar > b span { font:500 13px/1.2 var(--body); }
+.graves-bar > span { display:block; block-size:14px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--line); border-radius:4px; overflow:hidden; }
+.graves-bar i { display:block; block-size:100%; inline-size:calc(var(--p) * 100%); background:var(--ink); }
+.graves-bar.is-rest i { background:var(--muted); }
+.graves-bar output { text-align:end; font-variant-numeric:tabular-nums; }
+.graves-bar.is-picked { box-shadow:0 0 0 2px var(--ink); border-radius:6px; background:var(--accent); color:var(--on-accent); }
+.graves-bar.is-picked i { background:var(--on-accent); }
+.graves-bar.is-picked > span { background:transparent; }
+.graves-range:disabled { opacity:.45; cursor:not-allowed; }
+.graves-say { margin:0 0 14px; font:600 18px/1.4 var(--display); }
+.graves-say:focus { outline:none; }
+.graves-test { margin-block:10px; padding:12px 14px; background:var(--paper); border:2px solid var(--ink); border-radius:var(--radius, 12px); }
+.graves-test .graves-bar { grid-template-columns:20px minmax(0, 1fr) 44px; margin-block-start:10px; }
+.graves-test .graves-bar > span { background:var(--surface); }
+.graves-reach { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:12px 24px; margin-block:16px 12px; }
+.graves-reach p { margin:0 0 4px; font-weight:600; font-size:15px; }
+.graves-reach svg { display:block; inline-size:100%; max-inline-size:340px; direction:ltr; }
+.graves-reach text { fill:var(--ink); font:600 20px var(--display); }
+.graves-reach path, .graves-reach rect { fill:none; stroke:var(--ink); stroke-width:2; }
+.graves-reach .far { stroke:var(--muted); stroke-dasharray:3 6; }
+.graves-reach .held { stroke:var(--deep); stroke-width:4; }
+
+/* The pen-stroke figure under the game. */
+.pen { margin:28px 0 0; padding:clamp(14px, 4vw, 24px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); }
+.pen .pen-title { margin:0 0 4px; font:700 20px/1.25 var(--display); }
+.pen-text { display:flex; gap:3px; margin-block:14px 6px; direction:ltr; }
+.pen-text > span { flex:1 1 0; display:grid; gap:3px; min-inline-size:0; text-align:center; font:600 clamp(16px, 4.6vw, 22px)/1.3 var(--display); }
+.pen-text i { display:flex; align-items:end; block-size:26px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--line); border-radius:4px; overflow:hidden; }
+.pen-text i::after { content:""; inline-size:100%; block-size:calc(var(--w) * 100%); background:var(--deep); }
+.pen svg { display:block; inline-size:100%; direction:ltr; }
+.pen .ink { fill:none; stroke:var(--ink); stroke-width:4.5; stroke-linecap:round; stroke-linejoin:round; }
+.pen .ghost { fill:none; stroke:var(--line); stroke-width:2; }
+.pen .nib { fill:var(--accent); stroke:var(--ink); stroke-width:3; }
+.pen .look { fill:var(--ink); }
+.pen .map { fill:var(--paper); stroke:var(--line); }
+.pen text { fill:var(--ink); font:600 17px var(--display); }
+.pen-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-block:10px; }
+.pen-controls label { flex:1 1 200px; font-size:14px; }
+.pen-controls input { display:block; inline-size:100%; block-size:44px; min-block-size:44px; margin:0; accent-color:var(--deep); cursor:pointer; }
+.pen figcaption { font-size:15px; line-height:1.5; }
+.pen figcaption p { margin:0 0 8px; }
+.pen figcaption small { display:block; color:var(--muted); font-size:14px; }
+.graves-actions .game-btn[aria-disabled=true] { opacity:.5; cursor:not-allowed; transform:none; box-shadow:none; }

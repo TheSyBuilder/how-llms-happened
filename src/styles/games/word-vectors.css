@@ -1,5 +1,6 @@
-/* word-vectors: daily "Closest word." */
-.vector-game { margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
+/* word-vectors: daily "Closest word", the word calculator and the visitor's sentence, all drawn on the same kind of map. */
+.vector-game { container-type:inline-size; margin-block-start:28px; padding:clamp(14px, 4vw, 28px); background:var(--surface); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius, 12px); box-shadow:var(--shadow-hard, 4px 4px 0 var(--ink)); }
+.vector-game .vector-intro { margin:0 0 16px; font-size:16px; line-height:1.45; }
 .vector-label { display:block; margin-block-end:6px; font:700 14px/1.3 var(--display); }
 .vector-entry { display:flex; gap:8px; }
 .vector-entry input { flex:1 1 auto; min-inline-size:0; min-block-size:48px; padding:8px 14px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius-pill, 999px); font:600 18px/1.2 var(--display); }
@@ -26,3 +27,54 @@
 .vector-game .result-card { margin-block:0 16px; }
 @keyframes vector-in { from { opacity:0; transform:translateY(-4px); } }
 @media (prefers-reduced-motion:reduce) { .vector-guess { animation:none; } }
+
+.vector-game p { margin-block-end:0; }
+.vector-split { display:grid; grid-template-columns:minmax(0, 1fr); gap:16px 28px; align-items:start; }
+.vector-split > * { min-inline-size:0; }
+.vector-part { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; margin-block-start:28px; padding-block-start:24px; border-block-start:2px solid var(--ink); }
+.vector-part h3 { margin:0; font:700 clamp(22px, 4cqi, 30px)/1.15 var(--display); letter-spacing:-.02em; }
+.vector-part p { margin-block-start:0; font-size:16px; line-height:1.5; }
+.vector-part .vector-key { margin-block-start:10px; font-size:14px; }
+.vector-guess.is-barred { border-style:dashed; }
+.vector-guess.is-barred .vector-word { color:var(--muted); text-decoration:line-through 2px; }
+.vector-game [role="switch"][aria-checked="true"] { background:var(--accent); color:var(--on-accent); }
+
+.vmap { margin:0; }
+.vmap svg, .vmap-wait { display:block; inline-size:100%; max-inline-size:460px; margin-inline:auto; aspect-ratio:1; }
+.vmap-wait { border:2px dashed var(--line); border-radius:50%; }
+.vmap circle, .vmap path { fill:none; }
+.vmap-edge { stroke:var(--ink); stroke-width:2; }
+.vmap-ring { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 5; }
+.vmap-scale { fill:var(--muted); font:500 14px var(--body); paint-order:stroke; stroke:var(--surface); stroke-width:4px; }
+.vmap-field { stroke:var(--muted); stroke-width:3; stroke-linecap:round; opacity:.32; }
+.vmap .vmap-hit { fill:transparent; stroke:none; }
+.vmap-point circle:last-child { fill:var(--era-memory); stroke:var(--ink); stroke-width:2; }
+.vmap-point.is-latest circle:last-child { fill:var(--accent); stroke-width:3; }
+.vmap-point.is-hint circle:last-child { fill:var(--surface); }
+.vmap-point.is-input circle:last-child { fill:var(--surface); stroke-dasharray:3 2.5; }
+.vmap-point.is-answer circle:last-child { fill:var(--accent); }
+.vmap-point path { stroke:var(--ink); stroke-width:1.5; }
+.vmap .vmap-centre { fill:var(--ink); }
+.vmap-unknown { fill:var(--surface); font:700 22px var(--display); }
+.vmap-name { fill:var(--ink); font:600 17px var(--display); paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; pointer-events:none; }
+.vmap-name.is-centre, .vmap-name.is-hot { font-weight:700; text-decoration:underline; }
+
+.vcalc-form { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:8px; }
+.vcalc-form input { inline-size:100%; min-inline-size:0; min-block-size:48px; padding:8px 10px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:var(--radius); font:600 18px/1.2 var(--display); text-align:center; }
+.vcalc-form input:focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
+.vcalc-form b { font:700 22px/1 var(--display); }
+.vcalc-form .game-btn { grid-column:1 / -1; justify-self:start; }
+@container (max-width: 340px) { .vcalc-form input { padding-inline:4px; font-size:16px; } }
+.vcalc-sums, .vsentence-words { display:flex; flex-wrap:wrap; gap:8px; }
+.vcalc-sums .game-btn { padding-inline:14px; font-size:15px; }
+.vsentence-words { margin-block-end:12px; }
+.vsentence-missing { display:inline-flex; align-items:center; gap:6px; min-block-size:44px; padding-inline:14px; border:2px dashed var(--muted); border-radius:var(--radius-pill); color:var(--muted); font-size:14px; }
+.vsentence-missing s { font:600 16px/1.2 var(--display); }
+
+@container (min-width: 620px) {
+ .vector-split { grid-template-columns:minmax(0, 1fr) minmax(0, 1.05fr); }
+ .vector-puzzle { grid-template-rows:auto 1fr; }
+ .vector-picture { grid-area:1 / 2 / 3 / 3; position:sticky; inset-block-start:16px; }
+ .vcalc-form { grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+ .vcalc-form .game-btn { grid-column:auto; }
+}

@@ -1,7 +1,6 @@
 ---
 import ChapterBrief from "./ChapterBrief.astro";
 import Gpt2Toy from "./Gpt2Toy";
-import Gpt2Challenge from "./hero/Gpt2Challenge";
 import { sourceLink } from "../lib/chapters";
 ---
 <section class="story-section" id="problem">
@@ -15,6 +14,7 @@ import { sourceLink } from "../lib/chapters";
   <h2>The task can be text.</h2>
   <p>In 2019, GPT-2 explored this possibility with a larger Transformer trained on WebText, a collection of web pages. Its exercise stayed simple: predict the next <strong>token</strong>, a piece of text, using the tokens before it.</p>
   <p>A <strong>prompt</strong> is the text supplied before a continuation. End an article with <code>TL;DR:</code>, short for “too long; didn’t read”, and a summary can follow. End a question with <code>A:</code>, and an answer can follow. The model’s numbers stay fixed.</p>
+  <p>Why would a cue work at all? The report’s answer is that the web already shows these jobs being done. People write an article, then “TL;DR:”, then a short version. Its Table 1 lists sentences found in the training pages where French sits beside its English meaning. A model that predicts the next word learns what tends to follow each cue.</p>
   <p>This is <strong>zero-shot transfer</strong>: trying a task without training the model on a labelled dataset for that task. GPT-2 showed signs of several abilities this way, but its summaries could confuse details and its answers could be shallow. Continuing convincingly is not the same as answering correctly.</p>
   <figure class="idea-diagram gpt2-diagram">
     <svg viewBox="0 0 400 435" role="img" aria-labelledby="gpt2-title gpt2-desc">
@@ -33,12 +33,11 @@ import { sourceLink } from "../lib/chapters";
 </section>
 <section class="story-section toy-section" id="play">
   <p class="eyebrow">03 / Play with it</p>
-  <h2>Prompt golf.</h2><ChapterBrief slug="gpt-2" />
-  <p>One passage, four tasks, and the model never changes. Add cue cards to the end of the prompt until the toy does the job. Fewest cards wins.</p>
-  <noscript><p>Enable JavaScript to play. The toy pairs “Then” with a story continuation, “TL;DR:” with a summary, an example pair and “=” with a translation, and a question followed by “A:” with an answer.</p></noscript>
+  <h2>Give a cue its power, then take it away.</h2><ChapterBrief slug="gpt-2" />
+  <p>A small counter reads five web pages and learns which word tends to follow which. Predict how it will continue each prompt. Then change what it has read and try the same prompt again.</p>
+  <noscript><p>Enable JavaScript to play. In the game, “TL;DR:” brings a summary only while some page shows a story, the cue and a short version in a row. Remove those pages and the cue stops working.</p></noscript>
   <Gpt2Toy client:load />
-  <h3 class="g2-challenge-heading">Now play against the real GPT-2</h3>
-  <Gpt2Challenge client:visible />
+  <p class="g2-real"><a href="/">Play ten rounds against the real GPT-2</a> on the front page. Its answers there were recorded from the released model.</p>
 </section>
 <section class="story-section" id="mattered">
   <p class="eyebrow">04 / Why it mattered</p>
@@ -59,16 +58,18 @@ import { sourceLink } from "../lib/chapters";
     <p>On the CoQA reading-comprehension development set, GPT-2 scored 55 F1 without training on its question–answer pairs. F1 here measures overlap between predicted and reference answers. The report contrasts this with a supervised BERT system nearing 89 F1, and observes that GPT-2 sometimes relies on simple cues such as returning a name for a “who” question.</p>
     <p>For summarisation, the authors appended <code>TL;DR:</code>, sampled 100 tokens while choosing among the two most likely next tokens, and kept the first three sentences. Table 4 reports an average ROUGE score of 21.40, versus 20.98 for three randomly selected article sentences and 15.03 without the hint. ROUGE measures textual overlap with reference summaries. The hint helps, but the result is still weak.</p>
     <p>Training text and test passages can overlap; avoiding task-specific training does not guarantee unseen content. Larger models broadly improved several tasks, but not every score rose at every size. These experiments do not establish dependable instruction following or factual accuracy.</p>
-    <h3>What the toy leaves out</h3>
-    <p>The golf toy reads only the last cue card. “TL;DR:” selects the summary and “Then” the story. “=” selects the translation only when the example pair “cat = chat” sits before the passage, echoing the report’s translation prompts. “A:” answers the latest question card. Anything else, including polite instructions such as “Summarise this:”, matches nothing. Its five continuations are fixed and invented. No training occurs, and the table cannot generalise to new cues or passages. GPT-2 instead learns a token predictor from text and composes continuations token by token.</p>
+    <h3>Translation, the weakest result</h3>
+    <p>To ask for French, the authors put example pairs in the prompt in the form “english sentence = french sentence”, then an English sentence and “=”. GPT-2 scored 5 BLEU, a measure of word overlap with a human translation. That is slightly worse than replacing each word using a word list the authors compared against. From French to English it reached 11.5, against 33.5 for the best system trained without paired sentences. Pages in other languages had been removed from WebText on purpose. A language detector found only 10 MB of French left in 40 GB. On factual questions GPT-2 gave the exact answer 4.1% of the time.</p>
+    <h3>What the counter leaves out</h3>
+    <p>The game uses an older and simpler machine than GPT-2: a table of which word followed which. It finds the longest ending of your prompt, up to five words, that also appears in its pages, and writes the word that followed there most often. If nothing matches it uses the commonest word it knows. It shares one thing with GPT-2: a cue is useful because of what the training text shows after it. GPT-2 reads up to 1,024 tokens at once and can write about an article it has never seen. The counter can only copy.</p>
   </div>
 </details>
 <details class="chapter-disclosure" id="sources">
   <summary>Sources <span>Original papers, with a reading guide</span></summary>
   <div class="disclosure-body"><ol class="source-list">
-    <li><a href={sourceLink("radford-2019-openai-report-full-text")}>Radford et al. · Language Models are Unsupervised Multitask Learners</a><p>Sections 1–2: task transfer, text conditioning, and the next-token objective. Sections 2.1–2.3 and Table 2: WebText, tokenisation, architecture, and scale. Section 3.5: CoQA setup, 55 F1, comparison, and shallow heuristics. Section 3.6 and Table 4: summary cue, sampling, ROUGE scores, and errors. Sections 3.7–3.8: example pairs in prompts. Section 4: training/test overlap. Figures 1 and 4: scale and performance.</p></li>
+    <li><a href={sourceLink("radford-2019-openai-report-full-text")}>Radford et al. · Language Models are Unsupervised Multitask Learners</a><p>Sections 1–2: task transfer, text conditioning, and the next-token objective. Sections 2.1–2.3 and Table 2: WebText, tokenisation, architecture, and scale. Section 3.5: CoQA setup, 55 F1, comparison, and shallow heuristics. Section 3.6 and Table 4: summary cue, sampling, ROUGE scores, and errors. Section 2 and Table 1: translations found in the training pages. Sections 3.7–3.8: example pairs in prompts, 5 BLEU, 10 MB of French, 4.1% on factual questions. Section 4: training/test overlap. Figures 1 and 4: scale and performance.</p></li>
     <li><a href={sourceLink("radford-2019-openai-announcement")}>OpenAI · Better language models and their implications · February 14, 2019</a><p>The public introduction of GPT-2, its approximate size, next-word training, and early task abilities and limitations.</p></li>
     <li><a href={sourceLink("radford-2018-openai-preprint-full-text")}>Radford et al. · Improving Language Understanding by Generative Pre-Training</a><p>Sections 2–3: pretraining followed by supervised task fine-tuning, the earlier recipe.</p></li>
     <li><a href={sourceLink("devlin-2019-naacl-full-text")}>Devlin et al. · BERT</a><p>Sections 3.1–3.2: pretraining and task-specific fine-tuning.</p></li>
-  </ol><p>The Mira passage, diagram continuation, and golf continuations are invented illustrations. The challenge below the golf game uses recorded GPT-2 outputs.</p></div>
+  </ol><p>The Mira passage, the diagram continuation and the counter’s pages are invented.</p></div>
 </details>

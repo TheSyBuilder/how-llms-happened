@@ -34,9 +34,35 @@ test('reassembly rules are used in turn and "my" fills the memory queue',()=>{
 test('each tell is detected from the rule that fired',()=>{
  const [broken]=chat('I feel angry at you.');assert.equal(broken.text,'Do you often feel angry at I?');assert.deepEqual(broken.tells,['reflection']);assert.equal(broken.broken,'at I');
  const fallbacks=chat('Pizza.','Chips.','Salad.','Soup.','Bread.');
- assert.ok(fallbacks.every(r=>r.kind==='fallback'&&r.tells.includes('fallback')));assert.deepEqual(fallbacks[4].tells,['fallback','repeat']);
+ assert.ok(fallbacks.every(r=>r.kind==='fallback'&&r.tells.includes('fallback')));assert.equal(fallbacks[4].text,fallbacks[0].text);assert.deepEqual(fallbacks[4].tells,['fallback'],'noise catches one tell, however often it is sent');
  assert.deepEqual(chat('Hello','Hello')[1].tells,['repeat']);
  assert.equal(chat('你好')[0].text,'I am sorry, I only speak English.');
+});
+test('a cut that leaves a verb behind counts as a broken reflection',()=>{
+ const [pizza]=chat('I like pizza.');assert.equal(pizza.text,'You say like pizza?');
+ assert.deepEqual(pizza.tells,['reflection']);assert.equal(pizza.broken,'say like');assert.equal(pizza.cut,true);
+ assert.deepEqual(chat('I am sad.')[0].tells,[]);assert.equal(chat('I feel angry at you.')[0].cut,undefined);
+});
+test('a reply counts as broken when the swap broke it, and only then',()=>{
+ const broken=line=>{const state=eliza.createState();return eliza.respond(line,state);};
+ assert.equal(broken('I need you to help me.').broken,'got I');
+ assert.equal(broken('I want you.').broken,'got I');
+ for(const line of ['I am taller than you.','You are smart.','You make me laugh.','I know you.','I run.','I talk to you.','My mother worries about me.'])assert.deepEqual(broken(line).tells,[],line);
+ const {brokenPhrase}=eliza;
+ for(const [text,phrase] of [['suppose you got i soon.','got i'],['why did they give i a book?','give i'],['do you often feel angry at i?','at i'],['perhaps they was late.','they was']])assert.equal(brokenPhrase(text),phrase);
+ for(const text of ['you know i can hear you.','how long have you been taller than i?','do you know who am i?','you remember i was late.','your friend and i?'])assert.equal(brokenPhrase(text),undefined,text);
+ // Pasted after "to", a leftover "will" does not fit; pasted after "we" it does.
+ const replies=chat('I will miss you.','I will miss you.');
+ assert.deepEqual(replies.map(r=>[r.text,r.tells.length]),[['Perhaps in your fantasies we will miss each other.',0],['Do you wish to will miss me?',1]]);
+});
+test('the trace shows the clause, the keyword, the cuts and the template that made the reply',()=>{
+ const [{trace,text}]=chat('Well, my mother worries about me.');
+ assert.deepEqual(trace.typed,['my','mother','worries','about','me']);assert.deepEqual(trace.swapped,['your','mother','worries','about','you']);
+ assert.equal(trace.typed[trace.at],'my');
+ assert.equal(trace.cuts.flatMap(([a,b])=>trace.swapped.slice(a,b)).join(' '),trace.swapped.join(' '));
+ assert.ok(text);assert.equal(chat('Pizza.')[0].trace,undefined);
+ // A keyword that hands over to another word's rules still points at the word that was typed.
+ const [men]=chat('Men are like that.');assert.ok(['are','like'].includes(men.trace.typed[men.trace.at]));
 });
 test('templates are grammatical, so a broken phrase always comes from the user’s words',()=>{
  for(const [name,entry] of Object.entries(eliza.script))for(const rule of [...entry.rules??[],...(entry.memory?[entry.memory]:[])])for(const reply of rule.replies)

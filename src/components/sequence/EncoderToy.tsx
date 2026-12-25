@@ -1,107 +1,91 @@
 import '../../i18n/preact';
 import '../../styles/games/sequence-to-sequence.css';
-import {useRef,useState} from 'preact/hooks';
+import {useEffect,useRef,useState} from 'preact/hooks';
 import GoalBar from '../game/GoalBar';
 import ResultCard,{type GameResult} from '../game/ResultCard';
+import {usePart} from '../game/usePart';
 import {markPlayed} from '../../lib/progress';
+import {factTotal,factsOf,noteSize,noteStars,packFault,readNote,scoreBack,sentences,writeNote} from './note';
 
-export type Slot='size'|'colour'|'who'|'action'|'object'|'place'|'time';
-export const slotOrder:Slot[]=['size','colour','who','action','object','place','time'];
-export type Sentence=Partial<Record<Slot,string>>;
-export const noteSize=3;
-export const sentences:Sentence[]=[
-  {colour:'red',who:'fox',action:'runs',time:'at night'},
-  {colour:'grey',who:'cat',action:'swims',place:'in the lake',time:'today'},
-  {size:'small',colour:'brown',who:'dog',action:'barks',object:'at the mail carrier',time:'on Monday'},
-];
-// The decoder's habits: when the note is silent, it writes what usually goes with what it already has.
-const whoFromAction:Record<string,string>={barks:'dog',runs:'fox'};
-const actionFromWho:Record<string,string>={fox:'runs',dog:'barks',cat:'sleeps'};
-const colourFromWho:Record<string,string>={fox:'red'};
-const placeFromAction:Record<string,string>={sleeps:'on the mat',swims:'in the lake'};
-const objectFromAction:Record<string,string>={barks:'at the mail carrier'};
-export type Written={slot:Slot;value?:string;from:'note'|'guess'};
-/** The encoder keeps only the packed slots; the decoder rebuilds the rest from its habits, in sentence order. */
-export function decodeNote(sentence:Sentence,packed:Slot[]):Written[] {
-  const note:Sentence={};for(const slot of packed.slice(0,noteSize))if(sentence[slot])note[slot]=sentence[slot];
-  const out:Partial<Record<Slot,string|undefined>>={...note};
-  out.who??=whoFromAction[note.action??'']??'cat';
-  out.action??=actionFromWho[out.who];
-  out.colour??=colourFromWho[out.who];
-  out.place??=placeFromAction[out.action??''];
-  out.object??=objectFromAction[out.action??''];
-  return slotOrder.filter(slot=>out[slot]!==undefined||sentence[slot]!==undefined).map(slot=>{
-    const value=out[slot];
-    return value===undefined?{slot,from:'guess'}:{slot,value,from:note[slot]?'note':'guess'};
-  });
+type Step='pack'|'read';
+
+/** The note as a row of up and down bars. More words make it busier, never longer. */
+function Note({values,packed}:{values:number[];packed:number}) {
+  const scale=2*Math.sqrt(packed||1);
+  return <svg class="s2s-bars" viewBox={`0 0 ${noteSize*10} 80`} preserveAspectRatio="none" aria-hidden="true">
+    <path d={`M0 40H${noteSize*10}`} class="s2s-axis"/>
+    {values.map((value,i)=>{const height=Math.min(38,Math.abs(value)/scale*38);return <rect key={i} x={i*10+1.5} width="7" y={value>0?40-height:40} height={height} class={value>0?'is-up':'is-down'}/>;})}
+  </svg>;
 }
-export function survivors(sentence:Sentence,packed:Slot[]) {
-  return decodeNote(sentence,packed).filter(item=>item.value!==undefined&&item.value===sentence[item.slot]).length;
-}
-export const factCount=(sentence:Sentence)=>slotOrder.filter(slot=>sentence[slot]).length;
-/** The best any choice of three facts can do (the third sentence cannot keep everything). */
-export function bestSurvivors(sentence:Sentence) {
-  const facts=slotOrder.filter(slot=>sentence[slot]);let best=0;
-  for(let a=0;a<facts.length;a++)for(let b=a+1;b<facts.length;b++)for(let c=b+1;c<facts.length;c++)best=Math.max(best,survivors(sentence,[facts[a]!,facts[b]!,facts[c]!]));
-  return best;
-}
-export const maxTotal=sentences.reduce((sum,sentence)=>sum+bestSurvivors(sentence),0);
-export const factTotal=sentences.reduce((sum,sentence)=>sum+factCount(sentence),0);
-export function telephoneStars(total:number):0|1|2|3 {return total>=maxTotal?3:total>=maxTotal-1?2:total>=maxTotal-3?1:0;}
-export const sentenceText=(sentence:Sentence)=>`The ${slotOrder.flatMap(slot=>sentence[slot]?[sentence[slot]]:[]).join(' ')}.`;
 
 export default function EncoderToy() {
   const [round,setRound]=useState(0);
-  const [packed,setPacked]=useState<Slot[]>([]);
-  const [sent,setSent]=useState(false);
-  const [total,setTotal]=useState(0);
+  const [step,setStep]=useState<Step>('pack');
+  const [packed,setPacked]=useState<number[]>([]);
+  const [points,setPoints]=useState(0);
+  const [arrived,setArrived]=useState<number[]>([]);
+  const [packs,setPacks]=useState<number[][]>([]);
   const [done,setDone]=useState(false);
-  const played=useRef(false);
+  const root=useRef<HTMLDivElement>(null),played=useRef(false),heading=useRef<HTMLParagraphElement>(null);
+  usePart(root,round);
+  useEffect(()=>{if(step==='read')heading.current?.focus({preventScroll:true});},[step]);
   const touch=()=>{if(!played.current){played.current=true;markPlayed('sequence-to-sequence');}};
-  const sentence=sentences[round]!;
-  const facts=slotOrder.filter(slot=>sentence[slot]);
-  const written=decodeNote(sentence,packed);
-  const kept=survivors(sentence,packed);
-  const last=round===sentences.length-1;
-  const toggle=(slot:Slot)=>{touch();setPacked(list=>list.includes(slot)?list.filter(s=>s!==slot):list.length<noteSize?[...list,slot]:list);};
-  const send=()=>{touch();setSent(true);setTotal(t=>t+kept);};
-  const next=()=>{if(last){setDone(true);return;}setRound(r=>r+1);setPacked([]);setSent(false);};
-  const replay=()=>{setRound(0);setPacked([]);setSent(false);setTotal(0);setDone(false);};
-  const stars=telephoneStars(total);
+  const sentence=sentences[round]!,facts=factsOf(sentence),last=round===sentences.length-1;
+  const back=readNote(sentence,packed),score=scoreBack(back);
+  const flip=(list:number[],place:number)=>list.includes(place)?list.filter(item=>item!==place):[...list,place];
+  const tap=(place:number)=>{touch();setPacked(list=>flip(list,place));};
+  const read=()=>{touch();setStep('read');setPoints(total=>total+score.points);setArrived(list=>[...list,score.arrived]);setPacks(list=>[...list,packed]);};
+  const next=()=>{if(last){setDone(true);return;}setRound(r=>r+1);setPacked([]);setStep('pack');};
+  const replay=()=>{setRound(0);setStep('pack');setPacked([]);setPoints(0);setArrived([]);setPacks([]);setDone(false);};
+  const kept=arrived.reduce((sum,n)=>sum+n,0);
+  const tally=`${arrived[0]} of 4 words arrived, then ${arrived[1]} of 7, then ${arrived[2]} of 16.`,fault=packFault(packs);
   const result:GameResult={
     slug:'sequence-to-sequence',
-    headline:`${total} of ${factTotal} facts made it through a three-fact note.`,
-    detail:total>=maxTotal?`That is the most possible: no packing saves the last sentence whole. The decoder fills gaps with what usually goes together.`:`The best possible is ${maxTotal}. Pack the facts the decoder could never guess, and let it fill in the usual ones.`,
-    score:{value:total,max:factTotal,label:'Facts kept'},
-    stars,
-    shareText:`I squeezed ${total} of ${factTotal} facts through a 2014 sequence-to-sequence bottleneck. What would you pack?`,
+    headline:`${kept} of ${factTotal} words survived a note that never grew.`,
+    detail:arrived.length<3?'':noteStars(points)>0
+      ?`You left room by trusting the reader to guess: ${tally}`
+      :fault==='few'?`You packed too few words for the reader to guess the rest: ${tally}`
+      :fault==='many'?`You packed too many words, and their marks ran into each other: ${tally}`
+      :`You packed words the reader could guess and left out ones it could not: ${tally}`,
+    idea:'The 2014 network also read a whole sentence into one note and wrote the translation from it. Its note held thousands of numbers, and its scores held up to about 35 words.',
+    score:{value:points,max:factTotal,label:'Points'},
+    stars:noteStars(points),
+    shareText:`I squeezed three sentences through one ${noteSize}-number note and ${kept} of ${factTotal} words came out the other side. What would you leave out?`,
   };
-  return <div class="s2s-game">
-    <GoalBar goal="Pack three facts into the note so the decoder rebuilds as much of the sentence as it can." status={done?'Finished':`Sentence ${round+1} / ${sentences.length}`} score={{value:total,max:factTotal,label:'Facts kept'}}/>
+  const gaps=facts.length-score.arrived-score.wrong;
+  const instruction=step==='pack'?'Tap the words to put in the note. The reader fills gaps with what usually goes together.':score.wrong===0?`${score.arrived} of ${facts.length} words arrived, and none came out wrong.`:`${score.arrived} of ${facts.length} words arrived, and ${score.wrong} came out wrong.`;
+  const smudged=back.some(item=>item.from==='note'&&!item.right),guessed=back.some(item=>item.from==='habit'&&!item.right);
+  let place=-1;
+  return <div class="s2s-game" ref={root}>
+    <GoalBar goal="Get three sentences through one note of fixed size. A right word earns a point, and a wrong one loses it." status={done?'Finished':`Sentence ${round+1} / ${sentences.length} · ${sentence.words} words`} score={{value:points,max:factTotal,label:'Points'}}/>
     {done?<ResultCard result={result} onReplay={replay}/>:<>
-      <p class="s2s-source"><span>The encoder reads</span> <strong dir="ltr" lang="en">{sentenceText(sentence)}</strong></p>
-      <div class="s2s-facts" role="group" aria-label="Facts to pack" dir="ltr" lang="en">
-        {facts.map(slot=><button type="button" key={slot} aria-pressed={packed.includes(slot)} disabled={sent||(!packed.includes(slot)&&packed.length>=noteSize)} onClick={()=>toggle(slot)}>{sentence[slot]}</button>)}
+      <p class="s2s-step" tabIndex={-1} ref={heading} aria-live="polite">{instruction}</p>
+      <div class={`s2s-sentence is-${step}`} role="group" aria-label="Words to pack" dir="ltr" lang="en">
+        {sentence.parts.map((part,i)=>{
+          if(typeof part==='string')return <span key={i} translate={false}>{part}</span>;
+          place++;const at=place;
+          return <button type="button" key={i} translate={false} class={packed.includes(at)?'is-packed':''} aria-pressed={packed.includes(at)} disabled={step==='read'} onClick={()=>tap(at)}>{part.word}</button>;
+        })}
       </div>
-      <div class="s2s-note" role="group" aria-label={`Note: ${packed.length} of ${noteSize} facts packed`}>
-        <span class="s2s-note-label">The note</span>
-        {Array.from({length:noteSize},(_,i)=><span class={`s2s-note-slot ${packed[i]?'is-full':''}`} key={i} dir="ltr" lang="en">{packed[i]?sentence[packed[i]!]:'…'}</span>)}
+      <div class="s2s-note" role="img" aria-label={`The note: ${noteSize} numbers holding ${packed.length===1?'1 word':`${packed.length} words`}`}>
+        <Note values={writeNote(sentence,packed)} packed={packed.length}/>
+        <p><span>{`The note: always ${noteSize} numbers`}</span><b>{packed.length===1?'1 word inside':`${packed.length} words inside`}</b></p>
       </div>
-      {sent&&<div class="s2s-rebuilt">
-        <p class="s2s-rebuilt-label">The decoder writes</p>
-        <p class="s2s-rebuilt-line" dir="ltr" lang="en">The {written.map(item=>{
-          const right=item.value!==undefined&&item.value===sentence[item.slot];
-          const cls=item.value===undefined?'is-lost':!right?'is-wrong':item.from==='note'?'is-note':'is-guess';
-          return <span class={`s2s-word ${cls}`} key={item.slot}>{item.value??sentence[item.slot]}</span>;
-        })}.</p>
-        <ul class="s2s-key"><li><span class="s2s-word is-note">from the note</span></li><li><span class="s2s-word is-guess">guessed right</span></li><li><span class="s2s-word is-wrong">guessed wrong</span></li><li><span class="s2s-word is-lost">lost</span></li></ul>
+      {step==='read'&&<div class="s2s-rebuilt">
+        <p class="s2s-label">The reader writes</p>
+        <p class="s2s-line" dir="ltr" lang="en">{(()=>{let at=-1;return sentence.parts.map((part,i)=>{
+          if(typeof part==='string')return <span key={i} translate={false}>{part} </span>;
+          const item=back[++at]!,kind=!item.word?'is-lost':!item.right?'is-wrong':item.from==='note'?'is-note':'is-guess';
+          return <span key={i} class={`s2s-word ${kind}`} translate={false}>{item.word??'…'}{!item.right&&<small>{part.word}</small>}</span>;
+        });})()}</p>
+        <ul class="s2s-key"><li><span class="s2s-word is-note">read from the note</span></li><li><span class="s2s-word is-guess">guessed right</span></li><li><span class="s2s-word is-wrong">wrong</span></li><li><span class="s2s-word is-lost">missing</span></li></ul>
+        <p class="s2s-why">{smudged&&<><span>{`You packed ${packed.length} words into ${noteSize} numbers, so their marks ran into each other and some came out wrong. Leave out what the reader can guess.`}</span> </>}{guessed&&<><span>The reader filled what gaps it could with the usual words, and those are not always right.</span> </>}{gaps>0&&<span>Whatever is missing was left out of the note, and nothing in the sentence gave it away.</span>}{!smudged&&!guessed&&gaps===0&&<span>The note was clear enough to read, and the reader guessed the rest.</span>}</p>
       </div>}
-      <p class="s2s-feedback" aria-live="polite">{sent?`${kept} of ${facts.length} facts survived.`:packed.length<noteSize?`Pick ${noteSize-packed.length} more.`:'The note is full.'}</p>
       <div class="s2s-actions">
-        {sent?<button type="button" class="game-btn is-primary" onClick={next}>{last?'See my score':'Next sentence'}</button>
-          :<button type="button" class="game-btn is-primary" disabled={packed.length<noteSize} onClick={send}>Send the note</button>}
+        {step==='pack'?<><button type="button" class="game-btn is-primary" disabled={!packed.length} onClick={read}>Read the note</button><button type="button" class="game-btn" onClick={()=>{touch();setPacked(packed.length===facts.length?[]:facts.map((_,i)=>i));}}>{packed.length===facts.length?'Empty the note':'Pack every word'}</button></>
+          :<button type="button" class="game-btn is-primary" onClick={next}>{last?'See my score':'Next sentence'}</button>}
       </div>
-      <p class="toy-note">A toy: a three-fact note stands in for the encoder’s fixed-size vector, and hand-written habits stand in for a trained decoder. The real system wrote French.</p>
+      <p class="toy-note">{`A toy: each word is a random pattern added into the same ${noteSize} numbers, and the reader’s habits are hand-written. The 2014 network learned its own code, used thousands of numbers and held up to about 35 words.`}</p>
     </>}
   </div>;
 }
