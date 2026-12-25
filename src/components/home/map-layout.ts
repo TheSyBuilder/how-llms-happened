@@ -273,7 +273,7 @@ function connect(link: Link, stations: { u: number; v0: number; v1: number }[], 
   let best = { shown: -1, pieces: [] as Point[][] };
   for (let row = low; row < high; row++) for (const part of [0.5, 0.35, 0.65]) {
     const v = rowV(row) + pitch * part;
-    const pieces = cutAround([[a.u, down ? a.v1 : a.v0], [a.u, v], [b.u, v], [b.u, down ? b.v0 : b.v1]], names, 3);
+    const pieces = cutAround([[a.u, down ? a.v1 : a.v0], [a.u, v], [b.u, v], [b.u, down ? b.v0 : b.v1]], names, 3.5);
     // Every way is equally long, so the one that shows most is the one names cover least.
     const shown = lengthOf(pieces);
     if (shown > best.shown + 1) best = { shown, pieces };
@@ -286,7 +286,7 @@ export type WideOptions = { width: number; titleSize: number; title: (slug: stri
 /** The left-to-right map at one width. It stays valid when the page stretches it: positions scale with the width
     and names keep their size, so gaps only grow. */
 export function wideLayout({ width, titleSize, title, threadLabel }: WideOptions): MapLayout {
-  const lineHeight = Math.round(titleSize * 1.25), yearHeight = 15, yearRoom = 30, radius = 9, pillHeight = 26;
+  const lineHeight = Math.round(titleSize * 1.25), yearHeight = 15, yearRoom = 32, radius = 9, pillHeight = 26;
   const pillWidth = (thread: Thread) => textWidth(threadLabel(thread), 14) * 1.06 + 22;
   const start = pillWidth(activeThreads[0]!.id) + radius + 12, end = 40;
   const labels = stops.map((stop) => wraps(title(stop.slug), titleSize, 3));

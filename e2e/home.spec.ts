@@ -126,7 +126,7 @@ test.describe("lineage map", () => {
     await context.close();
   });
 
-  for (const width of [320, 390, 768]) for (const path of ["/", "/ar/", "/zh/"]) test(`the tall map keeps stations on its lines and names beside them at ${width}px on ${path}`, async ({ page }) => {
+  for (const width of [320, 340, 356, 390, 768]) for (const path of ["/", "/ar/", "/zh/"]) test(`the tall map keeps stations on its lines and names beside them at ${width}px on ${path}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, path);
     const wrong = await page.evaluate(() => {
@@ -135,7 +135,8 @@ test.describe("lineage map", () => {
       return [...document.querySelectorAll<HTMLElement>("[data-stop]")].filter((stop, index) => {
         const dot = stop.querySelector(".map-dot")!.getBoundingClientRect(), name = names[index]!, middle = (dot.left + dot.right) / 2;
         const beside = name.left >= lines.right || name.right <= lines.left, clear = index === 0 || name.top >= names[index - 1]!.bottom - 0.5;
-        return middle < lines.left || middle > lines.right || !beside || !clear;
+        const era = stop.querySelector(".map-era")?.getBoundingClientRect(), between = !era || ((index === 0 || era.top >= names[index - 1]!.bottom + 2) && era.bottom <= name.top);
+        return middle < lines.left || middle > lines.right || !beside || !clear || !between;
       }).map((stop) => stop.dataset.stop);
     });
     expect(wrong).toEqual([]);
@@ -160,7 +161,8 @@ test.describe("lineage map", () => {
     await context.close();
   });
 
-  // Some browsers draw the same letters wider, so every map also has to hold with half a pixel more per letter.
+  // Some systems draw the same letters wider, and the map plans for half a pixel more per letter. In the "wider letters"
+  // runs every text gets exactly that much over its natural width, less what this system already adds by itself.
   for (const width of [1024, 1280, 1440, 1920]) for (const path of ["/", "/ar/", "/zh/"]) for (const wider of [false, true]) {
     test(`no name touches another name, a station or a thread at ${width}px on ${path}${wider ? " in wider letters" : ""}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -169,7 +171,20 @@ test.describe("lineage map", () => {
       if (wider) {
         const heights = () => page.locator(".map-name").evaluateAll((names) => names.map((name) => `${name.closest<HTMLElement>("[data-stop]")!.dataset.stop} ${name.getBoundingClientRect().height}`));
         const before = await heights();
-        await page.addStyleTag({ content: ".map-name, .map-name *, .map-plates span { letter-spacing:.5px; }" });
+        await page.evaluate(() => {
+          const texts = [...document.querySelectorAll<HTMLElement>(".map-name time, .map-name-short, .map-name-full.is-only, .map-plates span")].filter((node) => node.checkVisibility());
+          const spacing = texts.map((node) => {
+            // The same words on one line, at their own size and 100 times larger, where rounding no longer shows.
+            const copy = document.createElement("span"), size = parseFloat(getComputedStyle(node).fontSize), letters = [...node.textContent!].length;
+            copy.textContent = node.textContent;
+            copy.style.cssText = "all:unset;position:absolute;white-space:nowrap;font-variant-numeric:inherit";
+            node.append(copy);
+            const [drawn, natural] = [1, 100].map((scale) => { copy.style.fontSize = `${size * scale}px`; return copy.getBoundingClientRect().width / scale; }) as [number, number];
+            copy.remove();
+            return Math.max(0, 0.5 - (drawn - natural) / letters);
+          });
+          texts.forEach((node, index) => { node.style.letterSpacing = `${spacing[index]}px`; });
+        });
         expect(await heights(), "every name keeps its number of lines").toEqual(before);
       }
       const problems = await page.evaluate(() => {
